@@ -239,13 +239,10 @@ export class FuncoesCompartilhadas {
                             endereco: pacienteData.endereco,
                             plano: pacienteData.plano
                         });
-                    } else {
-                        pacientesList.push(pacienteBase);
                     }
                 } catch (err) {
                     // O vínculo no mapa do profissional é a fonte principal.
                     // Mesmo sem acesso ao documento individual, o paciente deve aparecer.
-                    pacientesList.push(pacienteBase);
                 }
             }
             
