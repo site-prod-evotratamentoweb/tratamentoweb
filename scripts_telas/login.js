@@ -232,9 +232,7 @@ export class LoginManager {
                             <div class="input-field">
                                 <input type="text" id="organizacao" placeholder=" " autocomplete="organization" list="organizacoesList">
                                 <label>Organizacao</label>
-                                <datalist id="organizacoesList">
-                                    <option value="ORG_0001"></option>
-                                </datalist>
+                                <datalist id="organizacoesList"></datalist>
                             </div>
                         </div>
 
@@ -565,6 +563,10 @@ export class LoginManager {
         return String(organizacao || '').trim().toUpperCase();
     }
 
+    isOrganizacaoValida(organizacao) {
+        return /^ORG_\d{4}$/.test(this.normalizeOrganizacao(organizacao));
+    }
+
     normalizeLogin(login) {
         return String(login || '').trim().toLowerCase();
     }
@@ -581,6 +583,10 @@ export class LoginManager {
 
         if (!organizacao || !login || !password) {
             this.showError('Preencha organizacao, login e senha.');
+            return;
+        }
+        if (!this.isOrganizacaoValida(organizacao)) {
+            this.showError('Informe uma organizacao valida no formato ORG_XXXX.');
             return;
         }
 
@@ -774,7 +780,7 @@ export class LoginManager {
                             <div class="input-field">
                                 <input type="text" id="organizacao" placeholder=" " autocomplete="organization" list="organizacoesList" required>
                                 <label>Organizacao</label>
-                                <datalist id="organizacoesList"><option value="ORG_0001"></option></datalist>
+                                <datalist id="organizacoesList"></datalist>
                             </div>
                         </div>
 
@@ -899,6 +905,10 @@ export class LoginManager {
 
         if (!organizacao || !login || !temporaryPassword || !newPassword || !confirmPassword) {
             this.showError('Preencha todos os campos.', 'firstAccessForm');
+            return;
+        }
+        if (!this.isOrganizacaoValida(organizacao)) {
+            this.showError('Informe uma organizacao valida no formato ORG_XXXX.', 'firstAccessForm');
             return;
         }
         if (!/^\d{8}$/.test(temporaryPassword)) {
