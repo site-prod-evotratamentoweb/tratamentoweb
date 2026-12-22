@@ -15,7 +15,8 @@ import {
     deleteDoc,
     updateDoc,
     getDoc,
-    setDoc
+    setDoc,
+    apiAutenticada
 } from '../0_firebase_api_config.js';
 
 const CATEGORIAS_ALIMENTOS_PADRAO = [
@@ -141,6 +142,8 @@ export class PlanoAlimentarNutricionista {
         this.observacoesRefeicoes = this.criarEstadoObservacoesRefeicoes();
         this.detalhesBuscaAlimentos = {};
         this.menu = null;
+        this.sctnLinks = [];
+        this.sctnLinksLoaded = false;
         this.navegador = criarNavegador(userInfo, this.pacientesList);
     }
 
@@ -161,6 +164,8 @@ export class PlanoAlimentarNutricionista {
         this.menu.attachEvents();
         
         this.attachEvents();
+        this.renderizarVinculosSctn();
+        if (!this.sctnLinksLoaded) void this.carregarVinculosSctn();
         if (this.selectedPaciente) {
             void this.loadPlanos();
         } else {
@@ -203,6 +208,11 @@ export class PlanoAlimentarNutricionista {
         return `
             <div class="dashboard-container plano-alimentar-dashboard" style="height: calc(100vh - 12px); max-height: calc(100vh - 12px); margin: 6px auto; display: flex; flex-direction: column;">
                 <div id="menuContainer"></div>
+
+                <section id="sctnInstitutionLinks" hidden style="margin: 8px 12px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc;">
+                    <strong style="color: #1a237e;">Cardápios institucionais vinculados ao SCTN</strong>
+                    <div id="sctnInstitutionLinksList" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;"></div>
+                </section>
     
                 <div class="main-content" style="flex: 1; overflow: hidden; padding: 8px 12px; min-height: 0;">
                     <!-- Seleção de Paciente -->
@@ -605,6 +615,43 @@ export class PlanoAlimentarNutricionista {
                 </style>
             </div>
         `;
+    }
+
+    async carregarVinculosSctn() {
+        this.sctnLinksLoaded = true;
+        try {
+            const result = await apiAutenticada('/api/integrations/sctn/links');
+            this.sctnLinks = Array.isArray(result.links) ? result.links.filter(link => link.active === true) : [];
+            this.renderizarVinculosSctn();
+        } catch (_error) {
+            this.sctnLinks = [];
+        }
+    }
+
+    renderizarVinculosSctn() {
+        const section = document.getElementById('sctnInstitutionLinks');
+        const list = document.getElementById('sctnInstitutionLinksList');
+        if (!section || !list) return;
+        list.replaceChildren();
+        section.hidden = !this.sctnLinks.length;
+        if (section.hidden) return;
+        const now = new Date();
+        const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        for (const link of this.sctnLinks) {
+            const id = String(link.institution_id || '');
+            if (!/^[a-z0-9][a-z0-9._-]{2,127}$/.test(id)) continue;
+            const url = new URL('https://octn-producao.github.io/SCTN-frontend/cardapio.html');
+            url.searchParams.set('institution', id);
+            url.searchParams.set('month', month);
+            const anchor = document.createElement('a');
+            anchor.href = url.href;
+            anchor.target = '_blank';
+            anchor.rel = 'noopener noreferrer';
+            anchor.textContent = link.institution_name || id;
+            anchor.style.cssText = 'padding: 6px 10px; border-radius: 6px; background: #e0e7ff; color: #1e3a8a; font-weight: 600;';
+            list.append(anchor);
+        }
+        section.hidden = list.childElementCount === 0;
     }
 
     renderPlanosList() {
