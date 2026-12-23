@@ -176,7 +176,7 @@ export class FuncoesCompartilhadas {
     
     // ==================== FUNÇÕES DE PACIENTE ====================
     
-    static async loadPacientesList(profissionalLogin = null) {
+    static async loadPacientesList(profissionalLogin = null, options = {}) {
         try {
             const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
             
@@ -254,7 +254,11 @@ export class FuncoesCompartilhadas {
                 });
             }
 
-            return pacientesList;
+            // Keep inactive accounts available in the Clientes screen for reactivation.
+            // Other patient selectors and reports use active accounts only.
+            return options.includeInactive === true
+                ? pacientesList
+                : pacientesList.filter((paciente) => paciente.status_ativo_login === true);
             
         } catch (error) {
             return [];

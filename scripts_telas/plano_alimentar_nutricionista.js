@@ -43,6 +43,8 @@ const CATEGORIAS_ALIMENTOS_PADRAO = [
     'Verduras'
 ];
 
+const ORGANIZATION_PLAN_LOGIN = '__organization__';
+
 const UNIDADES_ALIMENTOS_PADRAO = [
     'Banda',
     'Bife',
@@ -114,8 +116,9 @@ export class PlanoAlimentarNutricionista {
     constructor(userInfo, pacientesList) {
         this.userInfo = userInfo;
         this.funcoes = FuncoesCompartilhadas;
-        this.pacientesList = pacientesList || [];
+        this.pacientesList = (pacientesList || []).filter((paciente) => paciente?.status_ativo_login === true);
         this.selectedPaciente = null;
+        this.organizationConfig = null;
         this.planosList = [];
         this.planoExpandido = null;
         this.planoEditando = null;
@@ -179,6 +182,11 @@ export class PlanoAlimentarNutricionista {
         const loginSalvo = localStorage.getItem('planoAlimentarSelectedPacienteLogin');
         if (!loginSalvo) return false;
 
+        if (loginSalvo === ORGANIZATION_PLAN_LOGIN && this.organizationConfig?.modo_org === true) {
+            this.selectedPaciente = this.getOrganizationPatient();
+            return true;
+        }
+
         const paciente = this.pacientesList.find((item) => item.login === loginSalvo);
         if (paciente) {
             this.selectedPaciente = paciente;
@@ -190,9 +198,12 @@ export class PlanoAlimentarNutricionista {
 
     async carregarPacientesERestaurar() {
         try {
+            const organizationDocument = await getDoc(doc(db, 'config', 'organization'));
+            this.organizationConfig = organizationDocument.exists() ? organizationDocument.data() : null;
             const precisavaCarregar = !this.pacientesList.length;
             if (!this.pacientesList.length) {
-                this.pacientesList = await this.funcoes.loadPacientesList(this.userInfo.login);
+                this.pacientesList = (await this.funcoes.loadPacientesList(this.userInfo.login))
+                    .filter((paciente) => paciente?.status_ativo_login === true);
                 this.navegador.pacientesList = this.pacientesList;
             }
 
@@ -203,6 +214,15 @@ export class PlanoAlimentarNutricionista {
                 this.render();
             }
         } catch (_error) {}
+    }
+
+    getOrganizationPatient() {
+        const organizationName = String(this.organizationConfig?.nome_org || this.userInfo.organization || 'Organização').trim();
+        return { login: ORGANIZATION_PLAN_LOGIN, nome: `Instituição ${organizationName}`, organizationMode: true };
+    }
+
+    isOrganizationPatientSelected() {
+        return this.selectedPaciente?.organizationMode === true;
     }
 
     renderHTML() {
@@ -221,6 +241,11 @@ export class PlanoAlimentarNutricionista {
                     <div id="pacienteInfo" style="margin-bottom: 8px;">
                         <select id="pacienteSelect" style="width: 100%; max-width: 350px; padding: 9px 12px; border-radius: 8px; border: 2px solid #e2e8f0; background: white; font-size: 15px;">
                             <option value="">-- Selecione um paciente --</option>
+                            ${this.organizationConfig?.modo_org === true ? `
+                                <option value="${ORGANIZATION_PLAN_LOGIN}" style="font-weight: 700;" ${this.isOrganizationPatientSelected() ? 'selected' : ''}>
+                                    ${this.escapeHtml(this.getOrganizationPatient().nome)}
+                                </option>
+                            ` : ''}
                             ${this.pacientesList.map(p => `
                                 <option value="${this.escapeHtml(p.login)}" ${this.selectedPaciente?.login === p.login ? 'selected' : ''}>
                                     ${this.escapeHtml(p.nome)} (${this.escapeHtml(p.login)})
@@ -229,7 +254,14 @@ export class PlanoAlimentarNutricionista {
                         </select>
                     </div>
     
-                    ${this.selectedPaciente ? `
+                    ${this.selectedPaciente ? (this.isOrganizationPatientSelected() ? `
+                        <div style="margin-bottom: 0;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                                <h3 style="color:#1a237e;margin:0;font-size:20px;line-height:1.2;">📋 Plano alimentar geral da organização</h3>
+                            </div>
+                            <div id="planosContainer">${this.renderOrganizationPlan()}</div>
+                        </div>
+                    ` : `
                         <!-- Lista de Planos -->
                         <div style="margin-bottom: 0;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -243,7 +275,7 @@ export class PlanoAlimentarNutricionista {
                                 ${this.renderPlanosList()}
                             </div>
                         </div>
-                    ` : `
+                    `) : `
                         <div class="empty-state" style="text-align: center; padding: 60px; background: white; border-radius: 1rem;">
                             <span style="font-size: 48px; opacity: 0.5;">👆</span>
                             <h3 style="margin-top: 16px;">Selecione um paciente</h3>
@@ -262,7 +294,7 @@ export class PlanoAlimentarNutricionista {
                         <span class="fab-icon">☷</span>
                         <span class="fab-text">Lista de Alimentos</span>
                     </button>
-                    ${this.selectedPaciente ? `
+                    ${this.selectedPaciente && !this.isOrganizationPatientSelected() ? `
                     <button id="btnImportarPlano" class="fab-button" title="Importar Plano Alimentar XLSX">
                         <span class="fab-icon">⇧</span>
                         <span class="fab-text">Importar Plano</span>
@@ -734,6 +766,51 @@ export class PlanoAlimentarNutricionista {
                 </div>
             `;
         }).join('');
+    }
+
+    renderOrganizationPlan() {
+        const aggregate = this.planosList[0];
+        const activeCount = this.pacientesList.length;
+        const includedCount = aggregate?.includedPatientCount || 0;
+        if (!aggregate) {
+            return `<div class="empty-state" style="padding:24px;background:white;border-radius:12px;">
+                Nenhum paciente ativo possui um plano marcado como atual. Os planos individuais foram preservados.
+            </div>`;
+        }
+
+        const refeicoes = this.getRefeicoesPlano();
+        const allItems = refeicoes.flatMap((refeicao) =>
+            (aggregate.mealRecords[refeicao.id] || []).flatMap((registro) => registro.items)
+        );
+        const total = this.calcularTotaisItensPlanoSalvo(allItems);
+        const mealSections = refeicoes.map((refeicao) => {
+            const registros = aggregate.mealRecords[refeicao.id] || [];
+            const itens = registros.flatMap((registro) => registro.items);
+            const resumo = this.calcularTotaisItensPlanoSalvo(itens);
+            return `<section style="background:#fff;border:1px solid #dbe3ef;border-radius:10px;padding:12px;margin-top:10px;">
+                <h4 style="margin:0 0 6px;color:#1a237e;">${this.escapeHtml(refeicao.titulo)}</h4>
+                <p style="margin:0 0 8px;color:#475569;font-size:13px;">${this.formatarNumero(resumo.kcal, 0)} kcal · ${this.formatarNumero(resumo.proteinas)} g proteínas · ${this.formatarNumero(resumo.carboidratos)} g carboidratos · ${this.formatarNumero(resumo.gorduras)} g gorduras</p>
+                ${registros.map((registro) => `<div style="padding:8px 0;border-top:1px solid #edf2f7;">
+                    <strong style="font-size:12px;color:#334155;">${this.escapeHtml(registro.patientName)}</strong>
+                    ${registro.items.length
+                        ? `<ul style="margin:4px 0 0;padding-left:18px;color:#475569;font-size:12px;">${registro.items.map((item) => `<li>${this.escapeHtml(item.texto || '')}</li>`).join('')}</ul>`
+                        : `<p style="margin:4px 0 0;color:#64748b;font-size:12px;white-space:pre-wrap;">${this.escapeHtml(registro.legacyText || 'Sem itens registrados')}</p>`}
+                </div>`).join('') || '<p style="margin:0;color:#64748b;font-size:12px;">Nenhum item nesta refeição.</p>'}
+            </section>`;
+        }).join('');
+
+        return `<div style="max-height:calc(100vh - 230px);overflow:auto;padding:14px;background:#f8fafc;border:1px solid #dbe3ef;border-radius:12px;">
+            <div style="padding:12px;background:#eef2ff;border-radius:10px;color:#312e81;">
+                <strong>${this.escapeHtml(this.getOrganizationPatient().nome)}</strong>
+                <div style="margin-top:5px;font-size:13px;">${includedCount} login(s) ativo(s) com ${aggregate.currentPlanCount} plano(s) atual(is) somado(s). Valores nutricionais são a soma dos planos individuais atuais.</div>
+                ${includedCount < activeCount ? `<div style="margin-top:4px;font-size:12px;">${activeCount - includedCount} login(s) ativo(s) sem plano atual não entram na soma.</div>` : ''}
+            </div>
+            <div style="margin-top:10px;padding:12px;background:#fff;border:1px solid #dbe3ef;border-radius:10px;">
+                <strong style="display:block;margin-bottom:8px;color:#1a237e;">Soma nutricional geral dos planos atuais</strong>
+                ${this.renderDetalhesNutricionaisResumo('Organização', total)}
+            </div>
+            ${mealSections}
+        </div>`;
     }
 
     renderRefeicaoCard(titulo, conteudo, modo = 'modal') {
@@ -2474,7 +2551,10 @@ export class PlanoAlimentarNutricionista {
             pacienteSelect.addEventListener('change', async (e) => {
                 const login = e.target.value;
                 if (login) {
-                    this.selectedPaciente = this.pacientesList.find(p => p.login === login);
+                    this.selectedPaciente = login === ORGANIZATION_PLAN_LOGIN && this.organizationConfig?.modo_org === true
+                        ? this.getOrganizationPatient()
+                        : this.pacientesList.find(p => p.login === login);
+                    if (!this.selectedPaciente) return;
                     localStorage.setItem('activeModule', 'plano_alimentar');
                     localStorage.setItem('planoAlimentarSelectedPacienteLogin', login);
                     this.planoExpandido = null;
@@ -3522,6 +3602,53 @@ export class PlanoAlimentarNutricionista {
         
         try {
             const nutricionistaLogin = this.userInfo.login;
+            if (this.isOrganizationPatientSelected()) {
+                const candidateLogins = this.pacientesList.map((patient) => patient.login);
+                if (candidateLogins.length) {
+                    const statusChunks = [];
+                    for (let index = 0; index < candidateLogins.length; index += 200) {
+                        const logins = candidateLogins.slice(index, index + 200);
+                        const result = await apiAutenticada(`/api/patients/statuses?logins=${encodeURIComponent(logins.join(','))}`);
+                        statusChunks.push(result.statuses || {});
+                    }
+                    const statuses = Object.assign({}, ...statusChunks);
+                    this.pacientesList = this.pacientesList.filter((patient) => statuses[patient.login] === true);
+                    this.navegador.pacientesList = this.pacientesList;
+                }
+
+                const currentPlans = await Promise.all(this.pacientesList.map(async (patient) => {
+                    const snapshot = await getDocs(collection(db, 'planos_alimentares', nutricionistaLogin, patient.login));
+                    return snapshot.docs
+                        .map((planDocument) => ({ id: planDocument.id, ...planDocument.data() }))
+                        .filter((plan) => plan.atual === true)
+                        .map((plan) => ({ patient, plan }));
+                }));
+
+                const mealRecords = Object.fromEntries(this.getRefeicoesPlano().map((meal) => [meal.id, []]));
+                for (const { patient, plan } of currentPlans.flat()) {
+                    for (const meal of this.getRefeicoesPlano()) {
+                        const items = Array.isArray(plan.itens_plano?.[meal.id])
+                            ? plan.itens_plano[meal.id].map((item) => this.normalizarItemPlano(item))
+                            : [];
+                        mealRecords[meal.id].push({
+                            patientName: `${patient.nome} (${patient.login})`,
+                            items,
+                            legacyText: String(plan[meal.id] || '')
+                        });
+                    }
+                }
+                const currentPatientPlans = currentPlans.flat();
+                this.planosList = currentPatientPlans.length
+                    ? [{
+                        id: ORGANIZATION_PLAN_LOGIN,
+                        includedPatientCount: new Set(currentPatientPlans.map(({ patient }) => patient.login)).size,
+                        currentPlanCount: currentPatientPlans.length,
+                        mealRecords
+                    }]
+                    : [];
+                return;
+            }
+
             const pacienteLogin = this.selectedPaciente.login;
             
             // Caminho: planos_alimentares > nutricionista > paciente

@@ -412,7 +412,7 @@ export class CadastroCliente {
     }
 
     async loadClientes() {
-        this.clientesList = await this.funcoes.loadPacientesList(this.userInfo.login);
+        this.clientesList = await this.funcoes.loadPacientesList(this.userInfo.login, { includeInactive: true });
         // Atualiza a lista no navegador
         this.navegador.pacientesList = this.clientesList;
         this.refreshTable();
