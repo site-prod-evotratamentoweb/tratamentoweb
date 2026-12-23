@@ -119,6 +119,7 @@ export class PlanoAlimentarNutricionista {
         this.pacientesList = (pacientesList || []).filter((paciente) => paciente?.status_ativo_login === true);
         this.selectedPaciente = null;
         this.organizationConfig = null;
+        this.organizationPlanTitles = [];
         this.planosList = [];
         this.planoExpandido = null;
         this.planoEditando = null;
@@ -762,6 +763,7 @@ export class PlanoAlimentarNutricionista {
                                 </span>
                             ` : ''}
                             <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
+                            <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano em PDF A4 paisagem" aria-label="Imprimir plano em PDF A4 paisagem" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Imprimir PDF</button>
                             ${organizationMode ? '' : `
                                 <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
@@ -1897,11 +1899,18 @@ export class PlanoAlimentarNutricionista {
     }
 
     renderFormularioPeriodoPlano(plano = {}) {
+        const titleCandidates = [...(this.organizationPlanTitles || []), ...(this.planosList || []).map((item) => item.titulo_exibicao || '')];
+        const existingTitles = [...new Map(titleCandidates
+            .map((item) => String(item || '').trim())
+            .filter(Boolean)
+            .map((title) => [this.normalizarBusca(title), title])).values()]
+            .sort((left, right) => left.localeCompare(right, 'pt-BR'));
         return `
             <div style="display:grid;gap:14px;">
                 <label style="display:grid;gap:5px;color:#334155;font-size:13px;font-weight:700;">Título de exibição
-                    <input id="tituloExibicaoPlano" type="text" maxlength="100" value="${this.escapeHtml(plano.titulo_exibicao || '')}" placeholder="Ex.: Cardápio de Sexta" style="padding:10px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;">
-                    <small style="font-weight:400;color:#64748b;">Este título aparece no cartão. O período fica recolhido até ser clicado.</small>
+                    <input id="tituloExibicaoPlano" type="text" list="titulosExibicaoPlanoExistentes" maxlength="100" value="${this.escapeHtml(plano.titulo_exibicao || '')}" placeholder="Selecione ou digite. Ex.: Cardápio de Sexta" style="padding:10px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;">
+                    <datalist id="titulosExibicaoPlanoExistentes">${existingTitles.map((title) => `<option value="${this.escapeHtml(title)}"></option>`).join('')}</datalist>
+                    <small style="font-weight:400;color:#64748b;">Selecione um título existente ou digite outro. Na visão institucional, planos com o mesmo título são somados.</small>
                 </label>
                 <fieldset style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:12px;border:1px solid #c7d2fe;border-radius:9px;background:#eef2ff;">
                     <legend style="padding:0 5px;color:#312e81;font-size:12px;font-weight:700;">Período contínuo</legend>
@@ -1926,9 +1935,36 @@ export class PlanoAlimentarNutricionista {
         `;
     }
 
-    abrirModalEditarPeriodo(planoId) {
+    async abrirModalEditarPeriodo(planoId) {
         const plano = this.planosList.find((item) => item.id === planoId);
         if (!plano) return;
+
+        if (this.organizationConfig?.modo_org === true) {
+            try {
+                const candidateLogins = this.pacientesList.map((patient) => patient.login);
+                const statusChunks = [];
+                for (let index = 0; index < candidateLogins.length; index += 200) {
+                    const logins = candidateLogins.slice(index, index + 200);
+                    const result = await apiAutenticada(`/api/patients/statuses?logins=${encodeURIComponent(logins.join(','))}`);
+                    statusChunks.push(result.statuses || {});
+                }
+                const statuses = Object.assign({}, ...statusChunks);
+                const activePatients = this.pacientesList.filter((patient) => statuses[patient.login] === true);
+                const snapshots = await Promise.all(activePatients.map((patient) =>
+                    getDocs(collection(db, 'planos_alimentares', this.userInfo.login, patient.login))
+                ));
+                this.organizationPlanTitles = [...new Map(snapshots.flatMap((snapshot) => snapshot.docs
+                    .map((document) => document.data())
+                    .filter((entry) => entry.atual === true)
+                    .map((entry) => String(entry.titulo_exibicao || '').trim())
+                    .filter(Boolean)
+                    .map((title) => [this.normalizarBusca(title), title]))).values()]
+                    .sort((left, right) => left.localeCompare(right, 'pt-BR'));
+            } catch (_error) {
+                this.organizationPlanTitles = [];
+            }
+        }
+
         this.periodoPlanoEditandoId = planoId;
         this.periodoDatasRascunho = [...new Set(plano.periodo_datas || [])].sort();
         const modal = document.getElementById('modalPlanoPeriodo');
@@ -3688,34 +3724,41 @@ export class PlanoAlimentarNutricionista {
                         .map((plan) => ({ patient, plan }));
                 }));
 
-                const currentPatientPlans = currentPlans.flat();
-                if (currentPatientPlans.length) {
+                const titleGroups = new Map();
+                for (const entry of currentPlans.flat()) {
+                    const title = String(entry.plan.titulo_exibicao || '').trim();
+                    const key = this.normalizarBusca(title) || '__sem_titulo__';
+                    if (!titleGroups.has(key)) titleGroups.set(key, { title, entries: [] });
+                    titleGroups.get(key).entries.push(entry);
+                }
+
+                this.planosList = [...titleGroups.values()]
+                    .sort((left, right) => (left.title || 'Cardápio geral da instituição').localeCompare(right.title || 'Cardápio geral da instituição', 'pt-BR'))
+                    .map(({ title, entries }, index) => {
+                    const includedLogins = [...new Set(entries.map(({ patient }) => patient.login))]
+                        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
                     const mealPlan = {
-                        id: ORGANIZATION_PLAN_LOGIN,
+                        id: `${ORGANIZATION_PLAN_LOGIN}_${index + 1}`,
                         atual: true,
                         data_criacao: new Date().toISOString(),
-                        titulo_exibicao: [...new Set(currentPatientPlans.map(({ plan }) => String(plan.titulo_exibicao || '').trim()).filter(Boolean))].length === 1
-                            ? String(currentPatientPlans.find(({ plan }) => String(plan.titulo_exibicao || '').trim())?.plan.titulo_exibicao || '')
-                            : 'Cardápio geral da instituição',
-                        includedPatientCount: new Set(currentPatientPlans.map(({ patient }) => patient.login)).size,
-                        currentPlanCount: currentPatientPlans.length,
-                        includedLogins: [...new Set(currentPatientPlans.map(({ patient }) => patient.login))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
-                        meta_calorica: currentPatientPlans.reduce((total, { plan }) => total + (Number(plan.meta_calorica) || 0), 0),
-                        periodo_datas: [...new Set(currentPatientPlans.flatMap(({ plan }) => Array.isArray(plan.periodo_datas) ? plan.periodo_datas : []))].sort(),
+                        titulo_exibicao: title || 'Cardápio geral da instituição',
+                        includedPatientCount: includedLogins.length,
+                        currentPlanCount: entries.length,
+                        includedLogins,
+                        meta_calorica: entries.reduce((total, { plan }) => total + (Number(plan.meta_calorica) || 0), 0),
+                        periodo_datas: [...new Set(entries.flatMap(({ plan }) => Array.isArray(plan.periodo_datas) ? plan.periodo_datas : []))].sort(),
                         itens_plano: {},
                         observacoes_refeicoes: {}
                     };
                     for (const meal of this.getRefeicoesPlano()) {
-                        mealPlan.itens_plano[meal.id] = this.agregarItensPlanoInstitucional(currentPatientPlans, meal.id);
+                        mealPlan.itens_plano[meal.id] = this.agregarItensPlanoInstitucional(entries, meal.id);
                         mealPlan[meal.id] = mealPlan.itens_plano[meal.id].map((item) => item.texto).join('\n');
-                        mealPlan.observacoes_refeicoes[meal.id] = [...new Set(currentPatientPlans
+                        mealPlan.observacoes_refeicoes[meal.id] = [...new Set(entries
                             .map(({ plan }) => String(plan.observacoes_refeicoes?.[meal.id] || '').trim())
                             .filter(Boolean))].join('\n');
                     }
-                    this.planosList = [mealPlan];
-                } else {
-                    this.planosList = [];
-                }
+                        return mealPlan;
+                    });
                 return;
             }
 
@@ -4599,15 +4642,26 @@ export class PlanoAlimentarNutricionista {
         const plano = this.planosList.find(p => p.id === planoId);
         if (!plano) return;
 
-        const dataFormatada = this.formatarDataExibicao(planoId);
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            alert('Permita pop-ups para imprimir o PDF.');
+            return;
+        }
+
+        const organizationMode = this.isOrganizationPatientSelected();
+        const dataFormatada = organizationMode ? 'Visão institucional atual' : this.formatarDataExibicao(planoId);
         const fotoProfissional = this.userInfo.foto_perfil_url || this.userInfo.fotoPerfilUrl || this.userInfo.foto || plano.profissional_foto_url || '';
         const profissionalNome = plano.profissional_nome || this.userInfo.nome || 'Profissional';
         const pacienteNome = this.selectedPaciente?.nome || plano.paciente_nome || 'Paciente';
         const refeicoes = this.montarRefeicoesPdfPlano(plano);
         const refeicoesDetalhadas = this.montarRefeicoesDetalhadasPdfPlano(plano);
         const resumoTotal = this.calcularTotaisPlanoSalvo(plano, this.getRefeicoesPlano());
-        const graficosEvolucao = await this.montarGraficosEvolucaoPdf();
+        const graficosEvolucao = organizationMode ? '' : await this.montarGraficosEvolucaoPdf();
         const qrPortfolio = await this.montarQrPortfolioPdf();
+        const participatingLogins = organizationMode && Array.isArray(plano.includedLogins)
+            ? `<section class="organization-logins"><strong>Logins ativos incluídos na soma (${plano.includedLogins.length})</strong><div>${plano.includedLogins.map((login) => `<span>${this.escapeHtml(login)}</span>`).join('')}</div></section>`
+            : '';
+        const subjectLabel = organizationMode ? 'Instituição' : 'Paciente';
 
         const html = `
             <!doctype html>
@@ -4616,7 +4670,7 @@ export class PlanoAlimentarNutricionista {
                 <meta charset="utf-8">
                 <title>Plano alimentar - ${this.escapeHtml(pacienteNome)}</title>
                 <style>
-                    @page { size: A4; margin: 10mm; }
+                    @page { size: A4 landscape; margin: 10mm; }
                     * { box-sizing: border-box; }
                     body { font-family: Arial, sans-serif; color: #1f2937; margin: 0; background: #f8fafc; }
                     .page { background: white; padding: 14px; }
@@ -4626,7 +4680,7 @@ export class PlanoAlimentarNutricionista {
                     .prof { display: flex; align-items: center; gap: 10px; text-align: right; }
                     .prof img { width: 62px; height: 62px; object-fit: cover; border-radius: 50%; border: 2px solid #e0e7ff; }
                     .prof-name { font-weight: 700; color: #1a237e; font-size: 15px; }
-                    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+                    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
                     .meal { border: 1px solid #dbe3ef; border-radius: 10px; overflow: hidden; break-inside: avoid; background: #fff; }
                     .meal h2 { margin: 0; padding: 8px 10px; background: #eef2ff; color: #1a237e; font-size: 16px; }
                     .meal ul { margin: 0; padding: 8px 14px 9px 24px; }
@@ -4659,6 +4713,8 @@ export class PlanoAlimentarNutricionista {
                     .portfolio-box strong { color: #1a237e; font-size: 16px; }
                     .portfolio-box p { margin: 6px 0 0; color: #475569; font-size: 12px; }
                     .portfolio-box img { width: 118px; height: 118px; object-fit: contain; background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; }
+                    .organization-logins { margin: 0 0 10px; padding: 9px; border: 1px solid #c7d2fe; border-radius: 9px; background: #eef2ff; break-inside: avoid; font-size: 11px; color: #312e81; }
+                    .organization-logins div { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 5px; color: #334155; }
                     .notes { margin-top: 8px; display: grid; gap: 7px; }
                     .note { border: 1px solid #e2e8f0; border-radius: 9px; padding: 9px; break-inside: avoid; font-size: 12px; line-height: 1.35; }
                     .note strong { color: #1a237e; display: block; margin-bottom: 4px; }
@@ -4671,7 +4727,7 @@ export class PlanoAlimentarNutricionista {
                     <header class="header">
                         <div class="brand">
                             <h1>Plano Alimentar</h1>
-                            <p><strong>Paciente:</strong> ${this.escapeHtml(pacienteNome)}</p>
+                            <p><strong>${subjectLabel}:</strong> ${this.escapeHtml(pacienteNome)}</p>
                             <p><strong>Período de utilização:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</p>
                             <p><strong>Documento criado em:</strong> ${this.escapeHtml(dataFormatada)}</p>
                         </div>
@@ -4683,6 +4739,8 @@ export class PlanoAlimentarNutricionista {
                             ${fotoProfissional ? `<img src="${this.escapeHtml(fotoProfissional)}" alt="Foto do profissional">` : ''}
                         </div>
                     </header>
+
+                    ${participatingLogins}
 
                     <section class="grid">
                         ${refeicoes.map((refeicao) => `
@@ -4750,11 +4808,6 @@ export class PlanoAlimentarNutricionista {
             </html>
         `;
 
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            alert('Permita pop-ups para exportar o PDF.');
-            return;
-        }
         printWindow.document.open();
         printWindow.document.write(html);
         printWindow.document.close();
