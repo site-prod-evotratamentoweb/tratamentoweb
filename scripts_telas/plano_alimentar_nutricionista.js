@@ -4368,7 +4368,7 @@ export class PlanoAlimentarNutricionista {
         const actionsWrapper = modal?.querySelector('[data-visualizar-plano-actions]');
         const concluirButton = document.getElementById('btnConcluirEdicaoPlanoVisualizado');
         if (titulo) {
-            titulo.textContent = 'Editar Plano Alimentar';
+            titulo.textContent = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
             titulo.dataset.planoId = planoId;
         }
         if (actionsWrapper) actionsWrapper.innerHTML = '';
@@ -5180,7 +5180,7 @@ export class PlanoAlimentarNutricionista {
 
     renderTituloPeriodoPlano(plano) {
         const titulo = String(plano?.titulo_exibicao || '').trim() || 'Plano alimentar';
-        return `<button type="button" data-periodo-plano-id="${this.escapeHtml(plano.id)}" aria-haspopup="dialog" title="Ver período${this.isOrganizationPatientSelected() ? ' e logins do cardápio' : ''}" style="min-width:0;max-width:100%;padding:0;border:0;background:transparent;color:#1a237e;text-align:left;cursor:pointer;font:inherit;font-size:16px;font-weight:700;overflow-wrap:anywhere;">${this.escapeHtml(titulo)} <span aria-hidden="true" style="font-size:13px;color:#64748b;">ⓘ</span></button>`;
+        return `<button type="button" data-periodo-plano-id="${this.escapeHtml(plano.id)}" onclick="event.stopPropagation(); window.planoAlimentarInstance.abrirPopupPeriodoPlano('${this.escapeHtml(plano.id)}')" aria-haspopup="dialog" title="Ver período${this.isOrganizationPatientSelected() ? ' e logins do cardápio' : ''}" style="min-width:0;max-width:100%;padding:0;border:0;background:transparent;color:#1a237e;text-align:left;cursor:pointer;font:inherit;font-size:16px;font-weight:700;overflow-wrap:anywhere;">${this.escapeHtml(titulo)} <span aria-hidden="true" style="font-size:13px;color:#64748b;">ⓘ</span></button>`;
     }
 
     formatarDataCriacaoPlano(plano) {
