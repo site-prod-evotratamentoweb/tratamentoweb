@@ -106,6 +106,29 @@ export class PlanoAlimentarCliente {
         }
     }
 
+    formatarDataCurtaPlano(valor) {
+        const texto = String(valor || '').trim();
+        const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+        const data = new Date(texto);
+        return Number.isNaN(data.getTime()) ? '' : data.toLocaleDateString('pt-BR');
+    }
+
+    formatarPeriodoUtilizacao(plano) {
+        const datas = [...new Set(Array.isArray(plano?.periodo_datas) ? plano.periodo_datas : [])].sort();
+        if (datas.length) return datas.map((data) => this.formatarDataCurtaPlano(data)).filter(Boolean).join(', ');
+        const inicio = this.formatarDataCurtaPlano(plano?.periodo_inicio);
+        const fim = this.formatarDataCurtaPlano(plano?.periodo_fim);
+        if (!inicio || !fim) return 'Sem período definido';
+        return inicio === fim ? `Uso em ${inicio}` : `${inicio} a ${fim}`;
+    }
+
+    formatarDataCriacaoPlano(plano) {
+        const data = new Date(plano?.data_criacao || '');
+        return Number.isNaN(data.getTime()) ? this.formatarDataExibicao(plano?.id || '')
+            : data.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
     selecionarPlano(planoId) {
         if (this.planoSelecionado === planoId) {
             this.planoSelecionado = null;
@@ -215,7 +238,8 @@ export class PlanoAlimentarCliente {
 
         return planosOrdenados.map((plano, index) => {
             const isExpanded = this.planoSelecionado === plano.id;
-            const dataFormatada = this.formatarDataExibicao(plano.id);
+            const periodoUtilizacao = this.formatarPeriodoUtilizacao(plano);
+            const dataCriacao = this.formatarDataCriacaoPlano(plano);
             const planoAtual = this.isPlanoAtual(plano, planosOrdenados, index);
 
             return `
@@ -239,8 +263,9 @@ export class PlanoAlimentarCliente {
                             `}
                             
                             <span style="color: #1a237e; font-size: 16px; font-weight: 600;">
-                                📅 ${dataFormatada}
+                                📅 ${this.escapeHtml(periodoUtilizacao)}
                             </span>
+                            <small style="color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(dataCriacao)}</small>
                         </div>
                         
                         <div style="display: flex; align-items: center; gap: 12px;">
@@ -299,6 +324,15 @@ export class PlanoAlimentarCliente {
         return new Date().toLocaleDateString('sv-SE');
     }
 
+    planoPodeSerUsadoNaData(plano, data) {
+        const dias = [...new Set(Array.isArray(plano?.periodo_datas) ? plano.periodo_datas : [])];
+        if (dias.length) return dias.includes(data);
+        const inicio = String(plano?.periodo_inicio || '');
+        const fim = String(plano?.periodo_fim || '');
+        if (inicio && fim) return data >= inicio && data <= fim;
+        return true;
+    }
+
     async idDocumentoCheckin(planoId, data) {
         const origem = `${this.userInfo.organizacao}|${this.userInfo.login}|${planoId}|${data}`;
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(origem));
@@ -349,6 +383,12 @@ export class PlanoAlimentarCliente {
     }
 
     async alternarCheckin(planoId, mealId, marcado) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (plano && !this.planoPodeSerUsadoNaData(plano, this.dataLocalHoje())) {
+            alert('Este plano só pode ser usado nas datas programadas.');
+            this.atualizarPlanoExpandido(planoId);
+            return;
+        }
         const anterior = { ...this.obterCheckins(planoId) };
         const estado = { ...anterior };
         estado[mealId] = Boolean(marcado);
@@ -375,7 +415,10 @@ export class PlanoAlimentarCliente {
     }
 
     renderConteudoPlanoExpandido(plano) {
+        const temPeriodo = Boolean((plano.periodo_datas || []).length || (plano.periodo_inicio && plano.periodo_fim));
+        const disponivelHoje = this.planoPodeSerUsadoNaData(plano, this.dataLocalHoje());
         return `${this.erroCheckins ? `<div style="padding:10px;margin-bottom:10px;border-radius:8px;background:#fff7ed;color:#9a3412;">${this.escapeHtml(this.erroCheckins)}</div>` : ''}
+            <section style="padding:10px 12px;margin-bottom:12px;border-radius:9px;background:#eef2ff;border:1px solid #c7d2fe;color:#312e81;"><strong>Per\u00edodo de utiliza\u00e7\u00e3o: ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</strong><div style="margin-top:3px;color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</div>${temPeriodo ? `<div style="margin-top:5px;font-size:12px;color:${disponivelHoje ? '#166534' : '#9a3412'};">${disponivelHoje ? 'Este plano está programado para hoje.' : 'Hoje não é uma data programada para este plano.'}</div>` : ''}</section>
             ${this.renderPainelDiario(plano)}
             ${this.getRefeicoes().map((refeicao) => this.renderRefeicaoComCheckin(plano, refeicao)).join('')}
             ${plano.guidelines ? this.renderInfoCard('📌 Orientações Gerais', plano.guidelines) : ''}
@@ -410,9 +453,10 @@ export class PlanoAlimentarCliente {
         if (!conteudo && !itens.length) return '';
         const resumo = this.resumoRefeicao(plano, refeicao.id);
         const marcado = Boolean(this.obterCheckins(plano.id)[refeicao.id]);
+        const checkinDisponivel = this.planoPodeSerUsadoNaData(plano, this.dataLocalHoje());
         return `<div style="background:white;padding:12px;border-radius:8px;border:1px solid ${marcado ? '#86efac' : '#e2e8f0'};margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;"><strong style="color:#f97316;">${refeicao.titulo}</strong>
-                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" ${marcado ? 'checked' : ''} onchange="window.planoClienteInstance.alternarCheckin('${plano.id}','${refeicao.id}',this.checked)"> Refeição realizada</label></div>
+                <label style="display:flex;align-items:center;gap:6px;cursor:${checkinDisponivel ? 'pointer' : 'not-allowed'};opacity:${checkinDisponivel ? '1' : '0.6'};"><input type="checkbox" ${marcado ? 'checked' : ''} ${checkinDisponivel ? '' : 'disabled'} onchange="window.planoClienteInstance.alternarCheckin('${plano.id}','${refeicao.id}',this.checked)"> Refeição realizada</label></div>
             <p style="color:#475569;margin:7px 0;font-size:14px;white-space:pre-wrap;">${this.escapeHtml(conteudo)}</p>
             <small style="color:#64748b;">${resumo.kcal.toFixed(0)} kcal · ${resumo.proteinas.toFixed(1)} g proteína · ${resumo.carboidratos.toFixed(1)} g carboidratos · ${resumo.gorduras.toFixed(1)} g lipídios · ${resumo.fibras.toFixed(1)} g fibras</small>
         </div>`;

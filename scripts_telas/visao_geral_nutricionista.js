@@ -489,8 +489,21 @@ export class VisaoGeralNutricionista {
         }).join('')}</div>`;
     }
 
+    formatarPeriodoPlano(plano) {
+        const formatar = (valor) => {
+            const match = String(valor || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+        };
+        const datas = [...new Set(Array.isArray(plano?.periodo_datas) ? plano.periodo_datas : [])].sort();
+        if (datas.length) return datas.map(formatar).filter(Boolean).join(', ');
+        const inicio = formatar(plano?.periodo_inicio);
+        const fim = formatar(plano?.periodo_fim);
+        if (!inicio || !fim) return 'Sem período definido';
+        return inicio === fim ? `Uso em ${inicio}` : `${inicio} a ${fim}`;
+    }
+
     renderPlanosPdf() {
-        const planos = this.dados.planos.slice().reverse().map((plano) => `<article class="record meal-plan"><h3>Plano de ${this.formatarData(plano, 'data_criacao')} ${plano.atual ? '<span class="badge">ATUAL</span>' : ''}</h3><div class="field-grid">${this.valorPdf('Meta calórica', plano.meta_calorica, ' kcal')}${this.valorPdf('Profissional', plano.profissional_nome || this.userInfo.nome)}</div><div class="meal-grid">${REFEICOES.map(([id, titulo]) => `<section class="meal"><h4>${titulo}</h4>${this.renderItensRefeicaoPdf(plano, id)}</section>`).join('')}</div>${plano.guidelines ? `<p class="note"><strong>Orientações:</strong> ${this.escapeHtml(plano.guidelines)}</p>` : ''}${plano.restrictions ? `<p class="note"><strong>Restrições:</strong> ${this.escapeHtml(plano.restrictions)}</p>` : ''}${plano.goals ? `<p class="note"><strong>Objetivos:</strong> ${this.escapeHtml(plano.goals)}</p>` : ''}</article>`).join('');
+        const planos = this.dados.planos.slice().reverse().map((plano) => `<article class="record meal-plan"><h3>Período de utilização: ${this.escapeHtml(this.formatarPeriodoPlano(plano))} ${plano.atual ? '<span class="badge">ATUAL</span>' : ''}</h3><p>Documento criado em ${this.escapeHtml(this.formatarData(plano, 'data_criacao'))}</p><div class="field-grid">${this.valorPdf('Meta calórica', plano.meta_calorica, ' kcal')}${this.valorPdf('Profissional', plano.profissional_nome || this.userInfo.nome)}</div><div class="meal-grid">${REFEICOES.map(([id, titulo]) => `<section class="meal"><h4>${titulo}</h4>${this.renderItensRefeicaoPdf(plano, id)}</section>`).join('')}</div>${plano.guidelines ? `<p class="note"><strong>Orientações:</strong> ${this.escapeHtml(plano.guidelines)}</p>` : ''}${plano.restrictions ? `<p class="note"><strong>Restrições:</strong> ${this.escapeHtml(plano.restrictions)}</p>` : ''}${plano.goals ? `<p class="note"><strong>Objetivos:</strong> ${this.escapeHtml(plano.goals)}</p>` : ''}</article>`).join('');
         return this.renderSecaoPdf('Planos alimentares', planos, 'Nenhum plano alimentar registrado.');
     }
 

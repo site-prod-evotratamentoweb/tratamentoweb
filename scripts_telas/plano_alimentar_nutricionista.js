@@ -119,6 +119,7 @@ export class PlanoAlimentarNutricionista {
         this.planosList = [];
         this.planoExpandido = null;
         this.planoEditando = null;
+        this.periodoDatasRascunho = [];
         this.alimentosBase = [];
         this.alimentosCarregados = false;
         this.configAlimentosCarregada = false;
@@ -676,7 +677,8 @@ export class PlanoAlimentarNutricionista {
         });
 
         return planosOrdenados.map((plano, index) => {
-            const dataFormatada = this.formatarDataExibicao(plano.id);
+            const periodoUtilizacao = this.formatarPeriodoUtilizacao(plano);
+            const dataCriacao = this.formatarDataCriacaoPlano(plano);
             const planoAtual = this.isPlanoAtual(plano, planosOrdenados, index);
             
             return `
@@ -704,8 +706,9 @@ export class PlanoAlimentarNutricionista {
                             </button>`}
                             
                             <span style="color: #1a237e; font-size: 17px; font-weight: 700;">
-                                📅 ${dataFormatada}
+                                📅 ${this.escapeHtml(periodoUtilizacao)}
                             </span>
+                            <small style="color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(dataCriacao)}</small>
                         </div>
                         
                         <div style="display: flex; align-items: center; gap: 8px; margin-left: 4px;">
@@ -915,6 +918,10 @@ export class PlanoAlimentarNutricionista {
         const percentual = meta > 0 ? Math.min(100, (resumo.kcal / meta) * 100) : 0;
         return `
             <div style="height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px;">
+                <div style="padding:9px 12px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;color:#312e81;flex:0 0 auto;">
+                    <strong>Período de utilização: ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</strong>
+                    <div style="margin-top:3px;color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</div>
+                </div>
                 ${this.visualizacaoPlanoEditando ? this.renderBarraEdicaoPlanoVisualizado(plano) : ''}
                 <div style="display:grid;grid-template-columns:minmax(210px,1.2fr) repeat(6,minmax(82px,1fr));gap:7px;flex:0 0 auto;overflow-x:auto;">
                     <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;padding:8px 10px;">
@@ -1806,7 +1813,38 @@ export class PlanoAlimentarNutricionista {
         }));
     }
 
+    renderDatasPeriodoPlano() {
+        const datas = [...new Set(this.periodoDatasRascunho || [])].sort();
+        if (!datas.length) return '<small style="color:#64748b;">Nenhum dia específico adicionado.</small>';
+        return datas.map((data) => `<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:#dbeafe;color:#1e3a8a;font-size:12px;font-weight:700;">${this.escapeHtml(this.formatarDataCurtaPlano(data))}<button type="button" onclick="window.planoAlimentarInstance.removerDataPeriodoPlano('${data}')" aria-label="Remover ${data}" style="border:0;background:transparent;color:#1e3a8a;font-weight:800;cursor:pointer;">×</button></span>`).join('');
+    }
+
+    adicionarDataPeriodoPlano() {
+        const input = document.getElementById('planoPeriodoDataInput');
+        const data = String(input?.value || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+            alert('Selecione uma data específica.');
+            return;
+        }
+        if (document.getElementById('planoPeriodoInicio')?.value || document.getElementById('planoPeriodoFim')?.value) {
+            alert('Limpe o intervalo “De/Até” antes de adicionar dias específicos.');
+            return;
+        }
+        this.periodoDatasRascunho = [...new Set([...(this.periodoDatasRascunho || []), data])].sort();
+        if (input) input.value = '';
+        const list = document.getElementById('planoPeriodoDatasList');
+        if (list) list.innerHTML = this.renderDatasPeriodoPlano();
+    }
+
+    removerDataPeriodoPlano(data) {
+        this.periodoDatasRascunho = (this.periodoDatasRascunho || []).filter((item) => item !== data);
+        const list = document.getElementById('planoPeriodoDatasList');
+        if (list) list.innerHTML = this.renderDatasPeriodoPlano();
+    }
+
     renderFormularioPlano() {
+        const inicioVigencia = this.planoEditando?.periodo_inicio || '';
+        const fimVigencia = this.planoEditando?.periodo_fim || '';
         return `
             <div style="display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; overflow: hidden;">
                 <div style="display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;color:#1a237e;padding:0 2px 2px;">${this.planoEditando?.id ? 'Editar Plano Alimentar' : 'Novo Plano Alimentar'}
@@ -1814,6 +1852,23 @@ export class PlanoAlimentarNutricionista {
                         <input id="metaCaloricaPlano" type="number" min="1" step="50" value="${this.escapeHtml(this.planoEditando?.meta_calorica || 1800)}" style="width:90px;height:30px;padding:4px 7px;border:1px solid #cbd5e1;border-radius:7px;"> kcal
                     </label>
                 </div>
+                <fieldset style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:9px 11px;border:1px solid #c7d2fe;border-radius:9px;background:#eef2ff;">
+                    <legend style="padding:0 5px;color:#312e81;font-size:12px;font-weight:700;">Período de utilização</legend>
+                    <label style="font-size:12px;color:#475569;font-weight:600;">De
+                        <input id="planoPeriodoInicio" type="date" value="${this.escapeHtml(inicioVigencia)}" style="display:block;width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
+                    </label>
+                    <label style="font-size:12px;color:#475569;font-weight:600;">Até
+                        <input id="planoPeriodoFim" type="date" value="${this.escapeHtml(fimVigencia)}" style="display:block;width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
+                    </label>
+                    <label style="grid-column:1/-1;font-size:12px;color:#475569;font-weight:600;">Ou adicione datas específicas (para dias intercalados)
+                        <span style="display:flex;gap:8px;margin-top:4px;">
+                            <input id="planoPeriodoDataInput" type="date" style="flex:1;min-width:0;padding:7px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
+                            <button id="btnAdicionarDataPeriodo" type="button" style="padding:0 12px;border:0;border-radius:7px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Adicionar dia</button>
+                        </span>
+                    </label>
+                    <div id="planoPeriodoDatasList" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;">${this.renderDatasPeriodoPlano()}</div>
+                    <small style="grid-column:1/-1;color:#64748b;">Use o intervalo ou as datas específicas. Deixe tudo vazio para exibir “Sem período definido”.</small>
+                </fieldset>
                 ${this.renderBaseNutricional()}
                 <div style="flex: 1; min-height: 0; overflow: hidden; padding-right: 2px; padding-bottom: 2px;">
                     ${this.renderRefeicoesPlano()}
@@ -2545,6 +2600,7 @@ export class PlanoAlimentarNutricionista {
 
         search?.addEventListener('input', refreshResults);
         quantidade?.addEventListener('input', refreshResults);
+        document.getElementById('btnAdicionarDataPeriodo')?.addEventListener('click', () => this.adicionarDataPeriodoPlano());
         this.attachMealEditorEvents();
         this.attachFoodResultButtons();
         this.attachFoodSelectButtons();
@@ -3398,6 +3454,7 @@ export class PlanoAlimentarNutricionista {
     }
 
     async abrirModal() {
+        this.periodoDatasRascunho = [...new Set(this.planoEditando?.periodo_datas || [])].sort();
         this.itensPlano = this.criarEstadoItensPlano(this.planoEditando || {});
         this.observacoesRefeicoes = this.criarEstadoObservacoesRefeicoes(this.planoEditando || {});
         this.refeicaoSelecionada = 'breakfast';
@@ -3462,7 +3519,7 @@ export class PlanoAlimentarNutricionista {
         const actionsWrapper = modal?.querySelector('[data-visualizar-plano-actions]');
         const concluirButton = document.getElementById('btnConcluirEdicaoPlanoVisualizado');
         if (formCriacaoOculto) formCriacaoOculto.innerHTML = '';
-        if (titulo) titulo.textContent = `Plano alimentar - ${this.formatarDataExibicao(plano.id)}`;
+        if (titulo) titulo.textContent = `Plano alimentar · ${this.formatarPeriodoUtilizacao(plano)}`;
         if (actionsWrapper) actionsWrapper.innerHTML = this.renderAcoesPlanoVisualizacao(plano.id);
         if (concluirButton) concluirButton.style.display = this.visualizacaoPlanoEditando ? 'inline-flex' : 'none';
         if (formWrapper) formWrapper.innerHTML = this.renderPlanoVisualizacao(plano);
@@ -3791,6 +3848,7 @@ export class PlanoAlimentarNutricionista {
         if (!plano) return;
 
         this.planoEditando = { ...plano };
+        this.periodoDatasRascunho = [...new Set(plano.periodo_datas || [])].sort();
         this.itensPlano = this.criarEstadoItensPlano(plano);
         this.observacoesRefeicoes = this.criarEstadoObservacoesRefeicoes(plano);
         this.refeicaoSelecionada = 'breakfast';
@@ -3856,6 +3914,22 @@ export class PlanoAlimentarNutricionista {
         }
 
         try {
+            const periodoInicio = String(document.getElementById('planoPeriodoInicio')?.value || '').trim();
+            const periodoFim = String(document.getElementById('planoPeriodoFim')?.value || '').trim();
+            const periodoDatas = [...new Set(this.periodoDatasRascunho || [])].sort();
+            const periodoParcial = Boolean(periodoInicio) !== Boolean(periodoFim);
+            if (periodoParcial || (periodoInicio && !/^\d{4}-\d{2}-\d{2}$/.test(periodoInicio)) || (periodoFim && !/^\d{4}-\d{2}-\d{2}$/.test(periodoFim))) {
+                alert('Informe as duas datas do período ou deixe as duas vazias.');
+                return;
+            }
+            if (periodoInicio && periodoFim < periodoInicio) {
+                alert('A data final do período deve ser igual ou posterior à data inicial.');
+                return;
+            }
+            if (periodoDatas.length && (periodoInicio || periodoFim)) {
+                alert('Escolha um intervalo contínuo ou datas específicas; não use os dois formatos juntos.');
+                return;
+            }
             const agora = new Date();
             const documentoId = this.gerarIdDocumento(agora);
             
@@ -3872,6 +3946,9 @@ export class PlanoAlimentarNutricionista {
                 profissional_nome: this.userInfo.nome,
                 profissional_foto_url: this.userInfo.foto_perfil_url || this.userInfo.fotoPerfilUrl || this.userInfo.foto || '',
                 modelo_plano: 'base_nutricional_linhas_v2',
+                periodo_inicio: periodoInicio,
+                periodo_fim: periodoFim,
+                periodo_datas: periodoDatas,
                 atual: true,
                 criado_por: this.userInfo.login,
                 data_criacao: agora.toISOString()
@@ -4002,7 +4079,8 @@ export class PlanoAlimentarNutricionista {
                 { Campo: 'Paciente', Valor: this.selectedPaciente?.nome || '' },
                 { Campo: 'Paciente Login', Valor: this.selectedPaciente?.login || '' },
                 { Campo: 'Profissional', Valor: plano.profissional_nome || '' },
-                { Campo: 'Data', Valor: dataFormatada },
+                { Campo: 'Período de utilização', Valor: this.formatarPeriodoUtilizacao(plano) },
+                { Campo: 'Documento criado em', Valor: dataFormatada },
                 { Campo: 'Modelo', Valor: plano.modelo_plano || 'base_nutricional_linhas_v2' }
             ];
             XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(metadados), 'Metadados');
@@ -4292,7 +4370,8 @@ export class PlanoAlimentarNutricionista {
                         <div class="brand">
                             <h1>Plano Alimentar</h1>
                             <p><strong>Paciente:</strong> ${this.escapeHtml(pacienteNome)}</p>
-                            <p><strong>Data:</strong> ${this.escapeHtml(dataFormatada)}</p>
+                            <p><strong>Período de utilização:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</p>
+                            <p><strong>Documento criado em:</strong> ${this.escapeHtml(dataFormatada)}</p>
                         </div>
                         <div class="prof">
                             <div>
@@ -4549,5 +4628,28 @@ export class PlanoAlimentarNutricionista {
         } catch {
             return documentoId;
         }
+    }
+
+    formatarDataCurtaPlano(valor) {
+        const texto = String(valor || '').trim();
+        const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+        const data = new Date(texto);
+        return Number.isNaN(data.getTime()) ? '' : data.toLocaleDateString('pt-BR');
+    }
+
+    formatarPeriodoUtilizacao(plano) {
+        const datas = [...new Set(Array.isArray(plano?.periodo_datas) ? plano.periodo_datas : [])].sort();
+        if (datas.length) return datas.map((data) => this.formatarDataCurtaPlano(data)).filter(Boolean).join(', ');
+        const inicio = this.formatarDataCurtaPlano(plano?.periodo_inicio);
+        const fim = this.formatarDataCurtaPlano(plano?.periodo_fim);
+        if (!inicio || !fim) return 'Sem período definido';
+        return inicio === fim ? `Uso em ${inicio}` : `${inicio} a ${fim}`;
+    }
+
+    formatarDataCriacaoPlano(plano) {
+        const data = new Date(plano?.data_criacao || '');
+        return Number.isNaN(data.getTime()) ? this.formatarDataExibicao(plano?.id || '')
+            : data.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
     }
 }
