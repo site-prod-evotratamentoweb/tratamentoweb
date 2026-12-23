@@ -1286,7 +1286,7 @@ body.landing-page {
     top: 0;
     right: 0;
     left: 0;
-    height: 78px;
+    height: 88px;
     border-bottom: 1px solid rgba(23, 33, 103, .09);
     background: rgba(255, 255, 255, .95);
     box-shadow: 0 8px 30px rgba(23, 33, 103, .06);
@@ -1294,15 +1294,15 @@ body.landing-page {
 }
 
 .marketing-page-panels .marketing-nav-wrap {
-    height: 78px;
-    min-height: 78px;
-    gap: 22px;
+    height: 88px;
+    min-height: 88px;
+    gap: 20px;
 }
 
 .marketing-page-panels .marketing-brand img {
     width: auto;
-    max-width: 178px;
-    max-height: 62px;
+    max-width: 232px;
+    max-height: 74px;
     object-fit: contain;
 }
 
@@ -1316,11 +1316,11 @@ body.landing-page {
 
 .marketing-tabs a {
     position: relative;
-    padding: 0 14px;
+    padding: 0 16px;
     display: inline-flex;
     align-items: center;
     color: #697386;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 720;
     white-space: nowrap;
     transition: color .2s ease;
@@ -1355,9 +1355,9 @@ body.landing-page {
 
 .marketing-page-panels .marketing-nav-contact,
 .marketing-page-panels .marketing-login-link {
-    min-height: 40px;
-    padding-inline: 14px;
-    font-size: 12px;
+    min-height: 46px;
+    padding-inline: 17px;
+    font-size: 14px;
 }
 
 .marketing-panels {
@@ -1454,17 +1454,21 @@ body.landing-page {
 }
 
 .marketing-panel-index {
+    position: relative;
+    z-index: 2;
+    width: fit-content;
+    min-width: 74px;
     margin-bottom: 20px;
     display: block;
     color: var(--marketing-orange);
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 850;
     letter-spacing: .14em;
 }
 
 .marketing-panel-index small {
     color: #9aa2b1;
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .marketing-page-panels .marketing-eyebrow {
@@ -1681,13 +1685,13 @@ body.landing-page {
 
     .marketing-page-panels .marketing-brand img {
         width: auto;
-        max-width: 150px;
-        max-height: 58px;
+        max-width: 180px;
+        max-height: 64px;
     }
 
     .marketing-tabs a {
         padding-inline: 9px;
-        font-size: 10px;
+        font-size: 12px;
     }
 
     .marketing-tabs a::after {
@@ -1706,23 +1710,23 @@ body.landing-page {
     }
 
     .marketing-page-panels .marketing-header {
-        height: 112px;
+        height: 120px;
     }
 
     .marketing-page-panels .marketing-nav-wrap {
         width: calc(100% - 20px);
-        height: 112px;
-        min-height: 112px;
+        height: 120px;
+        min-height: 120px;
         display: grid;
         grid-template-columns: 1fr auto;
-        grid-template-rows: 63px 49px;
+        grid-template-rows: 66px 54px;
         gap: 0 10px;
     }
 
     .marketing-page-panels .marketing-brand img {
         width: auto;
-        max-width: 142px;
-        max-height: 48px;
+        max-width: 175px;
+        max-height: 58px;
     }
 
     .marketing-page-panels .marketing-nav-actions {
@@ -1748,9 +1752,9 @@ body.landing-page {
     }
 
     .marketing-tabs a {
-        min-height: 49px;
-        padding-inline: 13px;
-        font-size: 10px;
+        min-height: 54px;
+        padding-inline: 15px;
+        font-size: 12px;
     }
 
     .marketing-panel {
@@ -1819,13 +1823,13 @@ body.landing-page {
 @media (max-width: 520px) {
     .marketing-page-panels .marketing-brand img {
         width: auto;
-        max-width: 125px;
-        max-height: 46px;
+        max-width: 160px;
+        max-height: 54px;
     }
 
     .marketing-page-panels .marketing-login-link {
-        min-height: 37px;
-        padding-inline: 13px;
+        min-height: 43px;
+        padding-inline: 15px;
     }
 
     .marketing-panel {
