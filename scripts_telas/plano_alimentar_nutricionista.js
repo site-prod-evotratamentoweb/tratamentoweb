@@ -484,6 +484,10 @@ export class PlanoAlimentarNutricionista {
                         </div>
                         <div style="padding: 16px; display: grid; gap: 14px;">
                             <div style="display: grid; gap: 8px; color: #334155;">
+                                <strong>Modelo</strong>
+                                <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #dbe3ef;border-radius:8px;cursor:pointer;"><input type="radio" name="tipoExportarPlano" value="simplificado" checked><span>Plano Simplificado · paisagem</span></label>
+                                <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #dbe3ef;border-radius:8px;cursor:pointer;"><input type="radio" name="tipoExportarPlano" value="tecnico"><span>Plano Técnico · nutrientes</span></label>
+                                <strong style="margin-top:4px;">Formato</strong>
                                 <label style="display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #dbe3ef; border-radius: 8px; cursor: pointer;">
                                     <input type="radio" name="formatoExportarPlano" value="pdf" checked>
                                     <span>PDF</span>
@@ -772,12 +776,6 @@ export class PlanoAlimentarNutricionista {
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaPlano('${plano.id}')" title="Preencher ficha técnica com ingredientes crus, rendimento e preparo" style="height:34px;padding:0 11px;background:#475569;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Ficha Técnica</button>
                             ` : `
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
-                                <button type="button" onclick="window.planoAlimentarInstance.imprimirCardapioSimplificado('${plano.id}')" title="Imprimir cardápio simplificado em A4 paisagem" aria-label="Imprimir cardápio simplificado" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Simplificado</button>
-                                <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano técnico detalhado em PDF A4 paisagem" aria-label="Imprimir cardápio técnico" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Técnico</button>
-                            `}
-                            ${organizationMode ? '' : `
-                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarParametros('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Parâmetros</button>
-                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
                             `}
                         </div>
                     </div>
@@ -1032,7 +1030,6 @@ export class PlanoAlimentarNutricionista {
                     ${emEdicao ? `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.prepararAdicionarOpcaoPlanoVisualizado('${planoId}', '${mealId}', '${item.id}')" aria-label="Adicionar opção" title="Adicionar opção neste alimento" style="width: ${buttonSize}; min-width: ${buttonSize}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #dcfce7; color: #166534; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-weight: 800;">+</button>` : ''}
                     ${emEdicao ? `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.excluirOpcaoOuItemPlanoVisualizado('${planoId}', '${mealId}', '${item.id}')" aria-label="Remover" title="Remover opção atual" style="width: ${buttonSize}; min-width: ${buttonSize}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #fee2e2; color: #b91c1c; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">X</button>` : ''}
                 </div>
-                ${modoTecnico && opcaoVisivel.detalhes ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:3px 0 0;color:#64748b;font-size:10px;line-height:1.2;"><span>${this.formatarNumero(opcaoVisivel.detalhes.kcal || 0, 0)} kcal</span><span>P ${this.formatarNumero(opcaoVisivel.detalhes.proteinas || 0)} g</span><span>C ${this.formatarNumero(opcaoVisivel.detalhes.carboidratos || 0)} g</span><span>G ${this.formatarNumero(opcaoVisivel.detalhes.gorduras || 0)} g</span><span>Fibra ${this.formatarNumero(opcaoVisivel.detalhes.fibras || 0)} g</span></div>` : ''}
             </div>
         `;
     }
@@ -1111,11 +1108,12 @@ export class PlanoAlimentarNutricionista {
         }
         return `
             <div style="position: relative;">
-                <button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.toggleMenuAcoesPlano()" title="Menu do plano" aria-label="Menu do plano" style="height: 34px; padding: 0 12px; background: rgba(255,255,255,0.18); color: white; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 18px;">☰</button>
-                <div id="menuAcoesPlano" style="display: none; position: absolute; right: 0; top: 40px; width: 190px; background: white; color: #334155; border: 1px solid #dbe3ef; border-radius: 8px; box-shadow: 0 12px 28px rgba(15,23,42,0.18); overflow: hidden; z-index: 10000;">
+                <button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.toggleMenuAcoesPlano()" title="Mais ações do plano" aria-label="Mais ações do plano" style="height: 34px; width:34px; padding: 0; background: rgba(255,255,255,0.18); color: white; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; line-height:1;">⋮</button>
+                <div id="menuAcoesPlano" style="display: none; position: absolute; right: 0; top: 40px; width: 210px; background: white; color: #334155; border: 1px solid #dbe3ef; border-radius: 8px; box-shadow: 0 12px 28px rgba(15,23,42,0.18); overflow: hidden; z-index: 10000;">
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.abrirDetalhesNutricionaisPlanoSalvo('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Detalhes do Plano</button>
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.editarPlanoNoModal('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Editar Plano</button>
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.abrirModalEditarPeriodo('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Editar Período</button>
+                    <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.abrirModalEditarParametros('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Editar Parâmetros</button>
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.exportarPlano('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Exportar</button>
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.excluirPlano('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #b91c1c; text-align: left; cursor: pointer; font-size: 14px;">Excluir Plano</button>
                 </div>
@@ -4533,6 +4531,8 @@ export class PlanoAlimentarNutricionista {
         if (modal) {
             const pdfOption = modal.querySelector('input[name="formatoExportarPlano"][value="pdf"]');
             if (pdfOption) pdfOption.checked = true;
+            const simplifiedOption = modal.querySelector('input[name="tipoExportarPlano"][value="simplificado"]');
+            if (simplifiedOption) simplifiedOption.checked = true;
             modal.style.display = 'flex';
         }
     }
@@ -4548,17 +4548,19 @@ export class PlanoAlimentarNutricionista {
         if (!planoId) return;
 
         const formato = document.querySelector('input[name="formatoExportarPlano"]:checked')?.value || 'pdf';
+        const tipoPlano = document.querySelector('input[name="tipoExportarPlano"]:checked')?.value || 'simplificado';
         this.fecharModalExportarPlano();
 
         if (formato === 'xlsx') {
-            await this.exportarPlanoXlsx(planoId);
+            await this.exportarPlanoXlsx(planoId, tipoPlano);
             return;
         }
 
-        await this.exportarPlanoPdf(planoId);
+        if (tipoPlano === 'simplificado') this.imprimirCardapioSimplificado(planoId);
+        else await this.exportarPlanoPdf(planoId);
     }
 
-    async exportarPlanoXlsx(planoId) {
+    async exportarPlanoXlsx(planoId, tipoPlano = 'tecnico') {
         const plano = this.planosList.find(p => p.id === planoId);
         if (!plano) return;
 
@@ -4567,6 +4569,7 @@ export class PlanoAlimentarNutricionista {
             const dataFormatada = this.formatarDataExibicao(planoId);
             const workbook = XLSX.utils.book_new();
             const metadados = [
+                { Campo: 'Plano', Valor: plano.titulo_exibicao || 'Plano alimentar' },
                 { Campo: 'Paciente', Valor: this.selectedPaciente?.nome || '' },
                 { Campo: 'Paciente Login', Valor: this.selectedPaciente?.login || '' },
                 { Campo: 'Profissional', Valor: plano.profissional_nome || '' },
@@ -4575,8 +4578,42 @@ export class PlanoAlimentarNutricionista {
                 { Campo: 'Modelo', Valor: plano.modelo_plano || 'base_nutricional_linhas_v2' }
             ];
             XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(metadados), 'Metadados');
-            XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(this.montarLinhasExportacaoPlano(plano)), 'Plano');
-            XLSX.writeFile(workbook, `plano_alimentar_${dataFormatada.replace(/\//g, '-').replace(/ /g, '_').replace(/:/g, '-')}.xlsx`);
+            if (tipoPlano === 'simplificado') {
+                const meals = this.montarRefeicoesPdfPlano(plano);
+                const firstRow = [plano.titulo_exibicao || 'Plano alimentar'];
+                const secondRow = [`Período: ${this.formatarPeriodoUtilizacao(plano)}`];
+                const grid = [firstRow, secondRow, [], [meals[0]?.titulo || '', '', meals[1]?.titulo || '', '', meals[2]?.titulo || '']];
+                const maxTop = Math.max(meals[0]?.linhas.length || 0, meals[1]?.linhas.length || 0, meals[2]?.linhas.length || 0);
+                for (let index = 0; index < maxTop; index += 1) grid.push([meals[0]?.linhas[index] || '', '', meals[1]?.linhas[index] || '', '', meals[2]?.linhas[index] || '']);
+                grid.push([], [meals[3]?.titulo || '', '', meals[4]?.titulo || '', '', meals[5]?.titulo || '']);
+                const maxBottom = Math.max(meals[3]?.linhas.length || 0, meals[4]?.linhas.length || 0, meals[5]?.linhas.length || 0);
+                for (let index = 0; index < maxBottom; index += 1) grid.push([meals[3]?.linhas[index] || '', '', meals[4]?.linhas[index] || '', '', meals[5]?.linhas[index] || '']);
+                const sheet = XLSX.utils.aoa_to_sheet(grid);
+                sheet['!cols'] = [{ wch: 34 }, { wch: 3 }, { wch: 34 }, { wch: 3 }, { wch: 34 }];
+                sheet['!pageSetup'] = { orientation: 'landscape', fitToWidth: 1, fitToHeight: 1, paperSize: 9 };
+                sheet['!printOptions'] = { horizontalCentered: true };
+                XLSX.utils.book_append_sheet(workbook, sheet, 'Plano Simplificado');
+            } else {
+                const detailRows = [];
+                const resumoRows = [];
+                for (const refeicao of this.getRefeicoesPlano()) {
+                    const items = Array.isArray(plano.itens_plano?.[refeicao.id]) ? plano.itens_plano[refeicao.id].map((item) => this.normalizarItemPlano(item)) : [];
+                    const total = this.calcularTotaisItensPlanoSalvo(items);
+                    resumoRows.push({ Refeição: refeicao.titulo, 'Energia (kcal)': total.kcal, 'Proteínas (g)': total.proteinas, 'Carboidratos (g)': total.carboidratos, 'Gorduras (g)': total.gorduras, 'Gorduras saturadas (g)': total.gordurasSaturadas, 'Gorduras trans (g)': total.gordurasTrans, 'Fibras (g)': total.fibras, 'Sódio (mg)': total.sodio });
+                    items.forEach((item, itemIndex) => {
+                        const options = Array.isArray(item.opcoes) && item.opcoes.length ? item.opcoes : [{ texto: item.texto, detalhes: item.detalhes }];
+                        const selectedIndex = Math.max(0, Math.min(options.length - 1, Number(item.opcaoVisivelIndex || 0)));
+                        options.forEach((option, optionIndex) => {
+                            const details = option.detalhes || {};
+                            detailRows.push({ Refeição: refeicao.titulo, Ordem: itemIndex + 1, Opção: optionIndex + 1, Selecionada: optionIndex === selectedIndex ? 'Sim' : 'Não', Alimento: details.nome || option.texto || '', Quantidade: details.quantidadeTexto || '', 'Peso (g)': details.gramas || 0, 'Energia (kcal)': details.kcal || 0, 'Proteínas (g)': details.proteinas || 0, 'Carboidratos (g)': details.carboidratos || 0, 'Gorduras (g)': details.gorduras || 0, 'Gorduras saturadas (g)': details.gordurasSaturadas || 0, 'Gorduras trans (g)': details.gordurasTrans || 0, 'Fibras (g)': details.fibras || 0, 'Sódio (mg)': details.sodio || 0 });
+                        });
+                    });
+                }
+                XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(resumoRows), 'Resumo Nutricional');
+                XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(detailRows), 'Alimentos e Nutrientes');
+            }
+            const sufixo = tipoPlano === 'simplificado' ? 'simplificado' : 'tecnico';
+            XLSX.writeFile(workbook, `plano_${sufixo}_${dataFormatada.replace(/\//g, '-').replace(/ /g, '_').replace(/:/g, '-')}.xlsx`);
         } catch (error) {
             alert('Nao foi possivel exportar o plano em XLSX.');
         }
