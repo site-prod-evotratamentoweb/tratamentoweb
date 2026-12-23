@@ -123,6 +123,11 @@ export class PlanoAlimentarCliente {
         return inicio === fim ? `Uso em ${inicio}` : `${inicio} a ${fim}`;
     }
 
+    renderTituloPeriodoPlano(plano) {
+        const titulo = String(plano?.titulo_exibicao || '').trim() || 'Plano alimentar';
+        return `<details onclick="event.stopPropagation()" style="min-width:0;color:#1a237e;"><summary style="cursor:pointer;font-size:15px;font-weight:700;">${this.escapeHtml(titulo)}</summary><div style="margin-top:5px;padding:7px 9px;border-radius:7px;background:#eef2ff;color:#312e81;font-size:12px;"><strong>Período de utilização:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}<br><span style="color:#64748b;">Documento de ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</span></div></details>`;
+    }
+
     formatarDataCriacaoPlano(plano) {
         const data = new Date(plano?.data_criacao || '');
         return Number.isNaN(data.getTime()) ? this.formatarDataExibicao(plano?.id || '')
@@ -238,8 +243,6 @@ export class PlanoAlimentarCliente {
 
         return planosOrdenados.map((plano, index) => {
             const isExpanded = this.planoSelecionado === plano.id;
-            const periodoUtilizacao = this.formatarPeriodoUtilizacao(plano);
-            const dataCriacao = this.formatarDataCriacaoPlano(plano);
             const planoAtual = this.isPlanoAtual(plano, planosOrdenados, index);
 
             return `
@@ -262,10 +265,7 @@ export class PlanoAlimentarCliente {
                                 </span>
                             `}
                             
-                            <span style="color: #1a237e; font-size: 16px; font-weight: 600;">
-                                📅 ${this.escapeHtml(periodoUtilizacao)}
-                            </span>
-                            <small style="color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(dataCriacao)}</small>
+                            ${this.renderTituloPeriodoPlano(plano)}
                         </div>
                         
                         <div style="display: flex; align-items: center; gap: 12px;">
@@ -325,6 +325,7 @@ export class PlanoAlimentarCliente {
     }
 
     planoPodeSerUsadoNaData(plano, data) {
+        if (plano?.atual !== true) return false;
         const dias = [...new Set(Array.isArray(plano?.periodo_datas) ? plano.periodo_datas : [])];
         if (dias.length) return dias.includes(data);
         const inicio = String(plano?.periodo_inicio || '');
@@ -416,9 +417,11 @@ export class PlanoAlimentarCliente {
 
     renderConteudoPlanoExpandido(plano) {
         const temPeriodo = Boolean((plano.periodo_datas || []).length || (plano.periodo_inicio && plano.periodo_fim));
-        const disponivelHoje = this.planoPodeSerUsadoNaData(plano, this.dataLocalHoje());
+        const avisoUso = plano.atual === true
+            ? (temPeriodo ? 'O check-in fica disponível nas datas programadas.' : '')
+            : 'Este plano não está marcado como em uso.';
         return `${this.erroCheckins ? `<div style="padding:10px;margin-bottom:10px;border-radius:8px;background:#fff7ed;color:#9a3412;">${this.escapeHtml(this.erroCheckins)}</div>` : ''}
-            <section style="padding:10px 12px;margin-bottom:12px;border-radius:9px;background:#eef2ff;border:1px solid #c7d2fe;color:#312e81;"><strong>Per\u00edodo de utiliza\u00e7\u00e3o: ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</strong><div style="margin-top:3px;color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</div>${temPeriodo ? `<div style="margin-top:5px;font-size:12px;color:${disponivelHoje ? '#166534' : '#9a3412'};">${disponivelHoje ? 'Este plano está programado para hoje.' : 'Hoje não é uma data programada para este plano.'}</div>` : ''}</section>
+            <div style="margin-bottom:12px;">${this.renderTituloPeriodoPlano(plano)}${avisoUso ? `<small style="display:block;margin-top:5px;color:#64748b;">${this.escapeHtml(avisoUso)}</small>` : ''}</div>
             ${this.renderPainelDiario(plano)}
             ${this.getRefeicoes().map((refeicao) => this.renderRefeicaoComCheckin(plano, refeicao)).join('')}
             ${plano.guidelines ? this.renderInfoCard('📌 Orientações Gerais', plano.guidelines) : ''}

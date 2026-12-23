@@ -120,6 +120,7 @@ export class PlanoAlimentarNutricionista {
         this.planoExpandido = null;
         this.planoEditando = null;
         this.periodoDatasRascunho = [];
+        this.periodoPlanoEditandoId = null;
         this.alimentosBase = [];
         this.alimentosCarregados = false;
         this.configAlimentosCarregada = false;
@@ -291,6 +292,20 @@ export class PlanoAlimentarNutricionista {
                             <span class="modal-save-text">Salvar</span>
                         </button>
                     </div>
+                </div>
+
+                <div id="modalPlanoPeriodo" class="modal-overlay" style="display: none; z-index: 12000; padding: 16px;">
+                    <section role="dialog" aria-modal="true" aria-labelledby="modalPlanoPeriodoTitulo" style="width:min(92vw,620px);max-height:calc(100vh - 32px);overflow:auto;margin:auto;border-radius:14px;background:white;box-shadow:0 18px 50px rgba(15,23,42,.25);">
+                        <header style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#1a237e;color:white;">
+                            <strong id="modalPlanoPeriodoTitulo">Editar período</strong>
+                            <button id="btnFecharPeriodoPlano" type="button" aria-label="Fechar edição do período" style="width:34px;height:34px;border:0;border-radius:8px;background:rgba(255,255,255,.18);color:white;font-size:18px;cursor:pointer;">×</button>
+                        </header>
+                        <div data-periodo-plano-form style="padding:16px;">${this.renderFormularioPeriodoPlano()}</div>
+                        <footer style="display:flex;justify-content:flex-end;gap:8px;padding:0 16px 16px;">
+                            <button id="btnCancelarPeriodoPlano" type="button" style="padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#334155;cursor:pointer;">Cancelar</button>
+                            <button id="btnSalvarPeriodoPlano" type="button" style="padding:9px 16px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Salvar período</button>
+                        </footer>
+                    </section>
                 </div>
 
                 <div id="modalListaAlimentos" class="modal-overlay" style="display: none;">
@@ -677,8 +692,6 @@ export class PlanoAlimentarNutricionista {
         });
 
         return planosOrdenados.map((plano, index) => {
-            const periodoUtilizacao = this.formatarPeriodoUtilizacao(plano);
-            const dataCriacao = this.formatarDataCriacaoPlano(plano);
             const planoAtual = this.isPlanoAtual(plano, planosOrdenados, index);
             
             return `
@@ -692,23 +705,9 @@ export class PlanoAlimentarNutricionista {
                     <!-- Cabeçalho do Card -->
                     <div style="padding: 12px 14px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                            ${planoAtual ? `<span style="
-                                background: ${planoAtual ? '#22c55e' : '#64748b'};
-                                color: white;
-                                padding: 5px 12px;
-                                border-radius: 20px;
-                                font-size: 14px;
-                                font-weight: 600;
-                            ">
-                                ATUAL
-                            </span>` : `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}')" title="Definir como plano atual" aria-label="Definir como plano atual" style="background: #64748b; color: white; padding: 5px 12px; border: none; border-radius: 20px; font-size: 14px; font-weight: 600; cursor: pointer;">
-                                Tornar atual
-                            </button>`}
+                            ${planoAtual ? `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', false)" title="Marcar este plano como fora de uso" aria-label="Marcar como fora de uso" style="background:#22c55e;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">EM USO</button>` : `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', true)" title="Marcar este plano como em uso" aria-label="Marcar como em uso" style="background:#64748b;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">Marcar em uso</button>`}
                             
-                            <span style="color: #1a237e; font-size: 17px; font-weight: 700;">
-                                📅 ${this.escapeHtml(periodoUtilizacao)}
-                            </span>
-                            <small style="color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(dataCriacao)}</small>
+                            ${this.renderTituloPeriodoPlano(plano)}
                         </div>
                         
                         <div style="display: flex; align-items: center; gap: 8px; margin-left: 4px;">
@@ -717,7 +716,9 @@ export class PlanoAlimentarNutricionista {
                                     🎯 ${this.escapeHtml(plano.goals)}
                                 </span>
                             ` : ''}
-                            <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 36px; padding: 0 14px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 700;">Exibir Plano</button>
+                            <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
+                            <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
+                            <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
                         </div>
                     </div>
                 </div>
@@ -918,10 +919,7 @@ export class PlanoAlimentarNutricionista {
         const percentual = meta > 0 ? Math.min(100, (resumo.kcal / meta) * 100) : 0;
         return `
             <div style="height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px;">
-                <div style="padding:9px 12px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;color:#312e81;flex:0 0 auto;">
-                    <strong>Período de utilização: ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</strong>
-                    <div style="margin-top:3px;color:#64748b;font-size:12px;">Documento criado em ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</div>
-                </div>
+                <div style="flex:0 0 auto;">${this.renderTituloPeriodoPlano(plano)}</div>
                 ${this.visualizacaoPlanoEditando ? this.renderBarraEdicaoPlanoVisualizado(plano) : ''}
                 <div style="display:grid;grid-template-columns:minmax(210px,1.2fr) repeat(6,minmax(82px,1fr));gap:7px;flex:0 0 auto;overflow-x:auto;">
                     <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;padding:8px 10px;">
@@ -981,6 +979,7 @@ export class PlanoAlimentarNutricionista {
                 <div id="menuAcoesPlano" style="display: none; position: absolute; right: 0; top: 40px; width: 190px; background: white; color: #334155; border: 1px solid #dbe3ef; border-radius: 8px; box-shadow: 0 12px 28px rgba(15,23,42,0.18); overflow: hidden; z-index: 10000;">
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.abrirDetalhesNutricionaisPlanoSalvo('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Detalhes do Plano</button>
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.editarPlanoNoModal('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Editar Plano</button>
+                    <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.abrirModalEditarPeriodo('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Editar Período</button>
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.exportarPlano('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #334155; text-align: left; cursor: pointer; font-size: 14px;">Exportar</button>
                     <button type="button" onclick="window.planoAlimentarInstance.toggleMenuAcoesPlano(false); window.planoAlimentarInstance.excluirPlano('${planoId}')" style="width: 100%; padding: 10px 12px; border: none; background: white; color: #b91c1c; text-align: left; cursor: pointer; font-size: 14px;">Excluir Plano</button>
                 </div>
@@ -1660,27 +1659,19 @@ export class PlanoAlimentarNutricionista {
         return plano?.atual === true;
     }
 
-    async definirPlanoAtual(planoId) {
+    async definirPlanoAtual(planoId, atual = true) {
         if (!this.selectedPaciente || !planoId) return;
 
         try {
             const agoraIso = new Date().toISOString();
-            await Promise.all(this.planosList.map((plano) => (
-                updateDoc(
-                    doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, plano.id),
-                    {
-                        atual: plano.id === planoId,
-                        data_atualizacao: agoraIso,
-                        atualizado_por: this.userInfo.login
-                    }
-                )
-            )));
-
-            this.planosList = this.planosList.map((plano) => ({
-                ...plano,
-                atual: plano.id === planoId,
+            await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, planoId), {
+                atual: Boolean(atual),
                 data_atualizacao: agoraIso,
                 atualizado_por: this.userInfo.login
+            });
+            this.planosList = this.planosList.map((plano) => ({
+                ...plano,
+                ...(plano.id === planoId ? { atual: Boolean(atual), data_atualizacao: agoraIso, atualizado_por: this.userInfo.login } : {})
             }));
 
             this.renderizarPlanosContainer();
@@ -1842,9 +1833,96 @@ export class PlanoAlimentarNutricionista {
         if (list) list.innerHTML = this.renderDatasPeriodoPlano();
     }
 
+    renderFormularioPeriodoPlano(plano = {}) {
+        return `
+            <div style="display:grid;gap:14px;">
+                <label style="display:grid;gap:5px;color:#334155;font-size:13px;font-weight:700;">Título de exibição
+                    <input id="tituloExibicaoPlano" type="text" maxlength="100" value="${this.escapeHtml(plano.titulo_exibicao || '')}" placeholder="Ex.: Cardápio de Sexta" style="padding:10px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;">
+                    <small style="font-weight:400;color:#64748b;">Este título aparece no cartão. O período fica recolhido até ser clicado.</small>
+                </label>
+                <fieldset style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:12px;border:1px solid #c7d2fe;border-radius:9px;background:#eef2ff;">
+                    <legend style="padding:0 5px;color:#312e81;font-size:12px;font-weight:700;">Período contínuo</legend>
+                    <label style="font-size:12px;color:#475569;font-weight:600;">De
+                        <input id="planoPeriodoInicio" type="date" value="${this.escapeHtml(plano.periodo_inicio || '')}" style="display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
+                    </label>
+                    <label style="font-size:12px;color:#475569;font-weight:600;">Até
+                        <input id="planoPeriodoFim" type="date" value="${this.escapeHtml(plano.periodo_fim || '')}" style="display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
+                    </label>
+                    <small style="grid-column:1/-1;color:#64748b;">Para datas intercaladas, use a lista abaixo e deixe o intervalo vazio.</small>
+                </fieldset>
+                <section style="display:grid;gap:8px;padding:12px;border:1px solid #e2e8f0;border-radius:9px;">
+                    <strong style="color:#334155;font-size:13px;">Datas específicas</strong>
+                    <div style="display:flex;gap:8px;">
+                        <input id="planoPeriodoDataInput" type="date" aria-label="Adicionar data específica" style="flex:1;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
+                        <button id="btnAdicionarDataPeriodo" type="button" style="padding:0 12px;border:0;border-radius:7px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Adicionar dia</button>
+                    </div>
+                    <div id="planoPeriodoDatasList" style="display:flex;flex-wrap:wrap;gap:6px;">${this.renderDatasPeriodoPlano()}</div>
+                </section>
+                <small style="color:#64748b;">Deixe intervalo e datas específicas vazios para salvar como “Sem período definido”.</small>
+            </div>
+        `;
+    }
+
+    abrirModalEditarPeriodo(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano) return;
+        this.periodoPlanoEditandoId = planoId;
+        this.periodoDatasRascunho = [...new Set(plano.periodo_datas || [])].sort();
+        const modal = document.getElementById('modalPlanoPeriodo');
+        const title = document.getElementById('modalPlanoPeriodoTitulo');
+        const form = modal?.querySelector('[data-periodo-plano-form]');
+        if (title) title.textContent = `Editar período · ${plano.titulo_exibicao || 'Plano alimentar'}`;
+        if (form) form.innerHTML = this.renderFormularioPeriodoPlano(plano);
+        document.getElementById('btnAdicionarDataPeriodo')?.addEventListener('click', () => this.adicionarDataPeriodoPlano());
+        if (modal) modal.style.display = 'flex';
+        document.getElementById('tituloExibicaoPlano')?.focus();
+    }
+
+    fecharModalEditarPeriodo() {
+        const modal = document.getElementById('modalPlanoPeriodo');
+        if (modal) modal.style.display = 'none';
+        this.periodoPlanoEditandoId = null;
+    }
+
+    async salvarPeriodoPlano() {
+        const plano = this.planosList.find((item) => item.id === this.periodoPlanoEditandoId);
+        if (!plano || !this.selectedPaciente) return;
+        const titulo = String(document.getElementById('tituloExibicaoPlano')?.value || '').trim().slice(0, 100);
+        const inicio = String(document.getElementById('planoPeriodoInicio')?.value || '').trim();
+        const fim = String(document.getElementById('planoPeriodoFim')?.value || '').trim();
+        const datas = [...new Set(this.periodoDatasRascunho || [])].sort();
+        const parcial = Boolean(inicio) !== Boolean(fim);
+        if (parcial || (inicio && !/^\d{4}-\d{2}-\d{2}$/.test(inicio)) || (fim && !/^\d{4}-\d{2}-\d{2}$/.test(fim))) {
+            alert('Informe as datas inicial e final ou deixe as duas vazias.');
+            return;
+        }
+        if (inicio && fim < inicio) {
+            alert('A data final deve ser igual ou posterior à data inicial.');
+            return;
+        }
+        if (datas.length && (inicio || fim)) {
+            alert('Use um intervalo contínuo ou datas específicas, sem misturar os formatos.');
+            return;
+        }
+        const payload = {
+            titulo_exibicao: titulo,
+            periodo_inicio: inicio,
+            periodo_fim: fim,
+            periodo_datas: datas,
+            data_atualizacao: new Date().toISOString(),
+            atualizado_por: this.userInfo.login
+        };
+        try {
+            await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, plano.id), payload);
+            Object.assign(plano, payload);
+            this.fecharModalEditarPeriodo();
+            this.renderizarPlanosContainer();
+        } catch (error) {
+            alert(error.message || 'Não foi possível salvar o período do plano.');
+        }
+    }
+
     renderFormularioPlano() {
-        const inicioVigencia = this.planoEditando?.periodo_inicio || '';
-        const fimVigencia = this.planoEditando?.periodo_fim || '';
         return `
             <div style="display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; overflow: hidden;">
                 <div style="display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;color:#1a237e;padding:0 2px 2px;">${this.planoEditando?.id ? 'Editar Plano Alimentar' : 'Novo Plano Alimentar'}
@@ -1852,23 +1930,6 @@ export class PlanoAlimentarNutricionista {
                         <input id="metaCaloricaPlano" type="number" min="1" step="50" value="${this.escapeHtml(this.planoEditando?.meta_calorica || 1800)}" style="width:90px;height:30px;padding:4px 7px;border:1px solid #cbd5e1;border-radius:7px;"> kcal
                     </label>
                 </div>
-                <fieldset style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:9px 11px;border:1px solid #c7d2fe;border-radius:9px;background:#eef2ff;">
-                    <legend style="padding:0 5px;color:#312e81;font-size:12px;font-weight:700;">Período de utilização</legend>
-                    <label style="font-size:12px;color:#475569;font-weight:600;">De
-                        <input id="planoPeriodoInicio" type="date" value="${this.escapeHtml(inicioVigencia)}" style="display:block;width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
-                    </label>
-                    <label style="font-size:12px;color:#475569;font-weight:600;">Até
-                        <input id="planoPeriodoFim" type="date" value="${this.escapeHtml(fimVigencia)}" style="display:block;width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
-                    </label>
-                    <label style="grid-column:1/-1;font-size:12px;color:#475569;font-weight:600;">Ou adicione datas específicas (para dias intercalados)
-                        <span style="display:flex;gap:8px;margin-top:4px;">
-                            <input id="planoPeriodoDataInput" type="date" style="flex:1;min-width:0;padding:7px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
-                            <button id="btnAdicionarDataPeriodo" type="button" style="padding:0 12px;border:0;border-radius:7px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Adicionar dia</button>
-                        </span>
-                    </label>
-                    <div id="planoPeriodoDatasList" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;">${this.renderDatasPeriodoPlano()}</div>
-                    <small style="grid-column:1/-1;color:#64748b;">Use o intervalo ou as datas específicas. Deixe tudo vazio para exibir “Sem período definido”.</small>
-                </fieldset>
                 ${this.renderBaseNutricional()}
                 <div style="flex: 1; min-height: 0; overflow: hidden; padding-right: 2px; padding-bottom: 2px;">
                     ${this.renderRefeicoesPlano()}
@@ -2438,6 +2499,9 @@ export class PlanoAlimentarNutricionista {
         if (btnSalvarPlano) {
             btnSalvarPlano.addEventListener('click', () => this.saveMealPlan());
         }
+        document.getElementById('btnFecharPeriodoPlano')?.addEventListener('click', () => this.fecharModalEditarPeriodo());
+        document.getElementById('btnCancelarPeriodoPlano')?.addEventListener('click', () => this.fecharModalEditarPeriodo());
+        document.getElementById('btnSalvarPeriodoPlano')?.addEventListener('click', () => this.salvarPeriodoPlano());
 
         // Fechar modal ao clicar fora
         const modalPlano = document.getElementById('modalPlano');
@@ -2446,6 +2510,12 @@ export class PlanoAlimentarNutricionista {
                 if (e.target === modalPlano) {
                     modalPlano.style.display = 'none';
                 }
+            });
+        }
+        const modalPlanoPeriodo = document.getElementById('modalPlanoPeriodo');
+        if (modalPlanoPeriodo) {
+            modalPlanoPeriodo.addEventListener('click', (event) => {
+                if (event.target === modalPlanoPeriodo) this.fecharModalEditarPeriodo();
             });
         }
 
@@ -3519,7 +3589,7 @@ export class PlanoAlimentarNutricionista {
         const actionsWrapper = modal?.querySelector('[data-visualizar-plano-actions]');
         const concluirButton = document.getElementById('btnConcluirEdicaoPlanoVisualizado');
         if (formCriacaoOculto) formCriacaoOculto.innerHTML = '';
-        if (titulo) titulo.textContent = `Plano alimentar · ${this.formatarPeriodoUtilizacao(plano)}`;
+        if (titulo) titulo.textContent = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
         if (actionsWrapper) actionsWrapper.innerHTML = this.renderAcoesPlanoVisualizacao(plano.id);
         if (concluirButton) concluirButton.style.display = this.visualizacaoPlanoEditando ? 'inline-flex' : 'none';
         if (formWrapper) formWrapper.innerHTML = this.renderPlanoVisualizacao(plano);
@@ -3914,22 +3984,9 @@ export class PlanoAlimentarNutricionista {
         }
 
         try {
-            const periodoInicio = String(document.getElementById('planoPeriodoInicio')?.value || '').trim();
-            const periodoFim = String(document.getElementById('planoPeriodoFim')?.value || '').trim();
-            const periodoDatas = [...new Set(this.periodoDatasRascunho || [])].sort();
-            const periodoParcial = Boolean(periodoInicio) !== Boolean(periodoFim);
-            if (periodoParcial || (periodoInicio && !/^\d{4}-\d{2}-\d{2}$/.test(periodoInicio)) || (periodoFim && !/^\d{4}-\d{2}-\d{2}$/.test(periodoFim))) {
-                alert('Informe as duas datas do período ou deixe as duas vazias.');
-                return;
-            }
-            if (periodoInicio && periodoFim < periodoInicio) {
-                alert('A data final do período deve ser igual ou posterior à data inicial.');
-                return;
-            }
-            if (periodoDatas.length && (periodoInicio || periodoFim)) {
-                alert('Escolha um intervalo contínuo ou datas específicas; não use os dois formatos juntos.');
-                return;
-            }
+            const periodoInicio = this.planoEditando?.periodo_inicio || '';
+            const periodoFim = this.planoEditando?.periodo_fim || '';
+            const periodoDatas = [...new Set(this.planoEditando?.periodo_datas || [])].sort();
             const agora = new Date();
             const documentoId = this.gerarIdDocumento(agora);
             
@@ -3949,6 +4006,7 @@ export class PlanoAlimentarNutricionista {
                 periodo_inicio: periodoInicio,
                 periodo_fim: periodoFim,
                 periodo_datas: periodoDatas,
+                titulo_exibicao: this.planoEditando?.titulo_exibicao || '',
                 atual: true,
                 criado_por: this.userInfo.login,
                 data_criacao: agora.toISOString()
@@ -3970,7 +4028,6 @@ export class PlanoAlimentarNutricionista {
                 await updateDoc(doc(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin, planoIdEditando), payloadEdicao);
                 alert('✅ Plano atualizado com sucesso!');
             } else {
-                await this.desmarcarPlanosAtuais();
                 await setDoc(doc(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin, documentoId), mealPlanData);
                 alert(`✅ Plano criado com sucesso!\n📅 ${this.formatarDataExibicao(documentoId)}`);
             }
@@ -4572,7 +4629,6 @@ export class PlanoAlimentarNutricionista {
             };
 
             const documentoId = this.gerarIdDocumento(agora);
-            await this.desmarcarPlanosAtuais();
             await setDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, documentoId), mealPlanData);
             alert('Plano alimentar importado com sucesso.');
             await this.loadPlanos();
@@ -4645,6 +4701,11 @@ export class PlanoAlimentarNutricionista {
         const fim = this.formatarDataCurtaPlano(plano?.periodo_fim);
         if (!inicio || !fim) return 'Sem período definido';
         return inicio === fim ? `Uso em ${inicio}` : `${inicio} a ${fim}`;
+    }
+
+    renderTituloPeriodoPlano(plano) {
+        const titulo = String(plano?.titulo_exibicao || '').trim() || 'Plano alimentar';
+        return `<details onclick="event.stopPropagation()" style="min-width:0;color:#1a237e;"><summary style="cursor:pointer;font-size:16px;font-weight:700;">${this.escapeHtml(titulo)}</summary><div style="margin-top:5px;padding:7px 9px;border-radius:7px;background:#eef2ff;color:#312e81;font-size:12px;"><strong>Período de utilização:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}<br><span style="color:#64748b;">Documento de ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</span></div></details>`;
     }
 
     formatarDataCriacaoPlano(plano) {
