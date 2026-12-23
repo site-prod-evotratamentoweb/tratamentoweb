@@ -123,7 +123,7 @@ export class PlanoAlimentarNutricionista {
         this.planosList = [];
         this.planoExpandido = null;
         this.planoEditando = null;
-        this.parametrosPlanoRascunho = { meta_calorica: 1800, tipo_dieta: 'comum', dieta_especial_detalhes: '', consistencia_prescrita: '', preparacao_base_derivacao: '', alteracao_derivacao: '', substituicao_derivacao: '' };
+        this.parametrosPlanoRascunho = { titulo_exibicao: '', meta_calorica: 1800, tipo_dieta: 'comum', dieta_especial_detalhes: '', consistencia_prescrita: '', preparacao_base_derivacao: '', alteracao_derivacao: '', substituicao_derivacao: '' };
         this.periodoDatasRascunho = [];
         this.periodoPlanoEditandoId = null;
         this.alimentosBase = [];
@@ -2054,6 +2054,7 @@ export class PlanoAlimentarNutricionista {
         if (title) title.textContent = 'Editar parâmetros do plano';
         if (form) form.innerHTML = `
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+                <label style="grid-column:1/-1;display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Nome do plano<input id="paramTituloPlano" maxlength="100" value="${this.escapeHtml(plano.titulo_exibicao || '')}" placeholder="Ex.: Cardápio de sexta-feira" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
                 <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Meta diária (kcal)<input id="paramMetaCalorica" type="number" min="1" step="50" value="${this.escapeHtml(plano.meta_calorica || 1800)}" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
                 <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Tipo de dieta<select id="paramTipoDieta" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;background:white;"><option value="comum" ${plano.tipo_dieta !== 'especial' ? 'selected' : ''}>Dieta comum</option><option value="especial" ${plano.tipo_dieta === 'especial' ? 'selected' : ''}>Dieta especial</option></select></label>
                 <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Descrição da dieta especial<input id="paramDetalhesDieta" maxlength="300" value="${this.escapeHtml(plano.dieta_especial_detalhes || '')}" placeholder="Ex.: pastosa, diabetes, disfagia" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
@@ -2069,6 +2070,7 @@ export class PlanoAlimentarNutricionista {
     async salvarParametrosPlano() {
         if (!this.periodoPlanoEditandoId) {
             this.parametrosPlanoRascunho = {
+                titulo_exibicao: String(document.getElementById('paramTituloPlano')?.value || '').trim().slice(0, 100),
                 meta_calorica: Number(document.getElementById('paramMetaCalorica')?.value || 1800),
                 tipo_dieta: document.getElementById('paramTipoDieta')?.value === 'especial' ? 'especial' : 'comum',
                 dieta_especial_detalhes: document.getElementById('paramTipoDieta')?.value === 'especial' ? String(document.getElementById('paramDetalhesDieta')?.value || '').trim().slice(0, 300) : '',
@@ -2087,7 +2089,7 @@ export class PlanoAlimentarNutricionista {
         const preparacao = String(document.getElementById('paramPreparacaoBase')?.value || '').trim().slice(0, 180);
         const alteracao = String(document.getElementById('paramAlteracao')?.value || '').trim().slice(0, 500);
         const substituicao = String(document.getElementById('paramSubstituicao')?.value || '').trim().slice(0, 500);
-        const payload = { meta_calorica: Number(document.getElementById('paramMetaCalorica')?.value || 1800), tipo_dieta: tipo,
+        const payload = { titulo_exibicao: String(document.getElementById('paramTituloPlano')?.value || '').trim().slice(0, 100), meta_calorica: Number(document.getElementById('paramMetaCalorica')?.value || 1800), tipo_dieta: tipo,
             dieta_especial_detalhes: tipo === 'especial' ? String(document.getElementById('paramDetalhesDieta')?.value || '').trim().slice(0, 300) : '',
             consistencia_prescrita: String(document.getElementById('paramConsistencia')?.value || '').trim().slice(0, 120), preparacao_base_derivacao: preparacao,
             alteracao_derivacao: alteracao, substituicao_derivacao: substituicao,
@@ -2096,6 +2098,8 @@ export class PlanoAlimentarNutricionista {
         try {
             await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, plano.id), payload);
             Object.assign(plano, payload);
+            const modalTitle = document.getElementById('modalVisualizarPlanoTitulo');
+            if (modalTitle?.dataset.planoId === plano.id) modalTitle.textContent = plano.titulo_exibicao || 'Plano alimentar';
             this.fecharModalEditarPeriodo();
             document.getElementById('btnSalvarPeriodoPlano').textContent = 'Salvar período';
             this.renderizarPlanosContainer();
@@ -2145,9 +2149,6 @@ export class PlanoAlimentarNutricionista {
                 <div style="display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;color:#1a237e;padding:0 2px 2px;">${this.planoEditando?.id ? 'Editar Plano Alimentar' : 'Novo Plano Alimentar'}
                     <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarParametros(${this.planoEditando?.id ? `'${this.planoEditando.id}'` : 'null'})" style="padding:7px 10px;border:1px solid #c7d2fe;border-radius:7px;background:#eef2ff;color:#312e81;cursor:pointer;font-size:12px;font-weight:700;">Editar Parâmetros</button>
                 </div>
-                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;flex:0 0 auto;">Nome do plano
-                    <input id="tituloExibicaoPlano" type="text" maxlength="100" value="${this.escapeHtml(this.planoEditando?.titulo_exibicao || '')}" placeholder="Ex.: Cardápio de sexta-feira" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;">
-                </label>
                 ${this.renderBaseNutricional()}
                 <div style="flex: 1; min-height: 0; overflow: hidden; padding-right: 2px; padding-bottom: 2px;">
                     ${this.renderRefeicoesPlano()}
@@ -2712,7 +2713,7 @@ export class PlanoAlimentarNutricionista {
         if (btnNovoPlano) {
             btnNovoPlano.addEventListener('click', async () => {
                 this.planoEditando = null;
-                this.parametrosPlanoRascunho = { meta_calorica: 1800, tipo_dieta: 'comum', dieta_especial_detalhes: '', consistencia_prescrita: '', preparacao_base_derivacao: '', alteracao_derivacao: '', substituicao_derivacao: '' };
+                this.parametrosPlanoRascunho = { titulo_exibicao: '', meta_calorica: 1800, tipo_dieta: 'comum', dieta_especial_detalhes: '', consistencia_prescrita: '', preparacao_base_derivacao: '', alteracao_derivacao: '', substituicao_derivacao: '' };
                 await this.abrirModal();
             });
         }
@@ -4435,7 +4436,7 @@ export class PlanoAlimentarNutricionista {
                 periodo_inicio: periodoInicio,
                 periodo_fim: periodoFim,
                 periodo_datas: periodoDatas,
-                titulo_exibicao: String(document.getElementById('tituloExibicaoPlano')?.value || this.planoEditando?.titulo_exibicao || '').trim().slice(0, 100),
+                titulo_exibicao: this.planoEditando ? (this.planoEditando.titulo_exibicao || '') : (this.parametrosPlanoRascunho.titulo_exibicao || ''),
                 tipo_dieta: this.planoEditando ? (this.planoEditando.tipo_dieta || 'comum') : (this.parametrosPlanoRascunho.tipo_dieta || 'comum'),
                 dieta_especial_detalhes: this.planoEditando ? (this.planoEditando.dieta_especial_detalhes || '') : (this.parametrosPlanoRascunho.dieta_especial_detalhes || ''),
                 consistencia_prescrita: this.planoEditando ? (this.planoEditando.consistencia_prescrita || '') : (this.parametrosPlanoRascunho.consistencia_prescrita || ''),
