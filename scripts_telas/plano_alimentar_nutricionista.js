@@ -410,7 +410,7 @@ export class PlanoAlimentarNutricionista {
                 <div id="modalVisualizarPlano" class="modal-overlay" style="display: none;">
                     <div class="modal-content" style="background: white; border-radius: 16px; width: 98vw; max-width: 1600px; height: 96vh; max-height: calc(100vh - 16px); overflow: hidden; margin: 8px auto; display: flex; flex-direction: column;">
                         <div style="background: linear-gradient(135deg, #1a237e 0%, #283593 100%); color: white; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex: 0 0 auto;">
-                            <strong id="modalVisualizarPlanoTitulo" style="font-size: 16px;">Plano alimentar</strong>
+                            <button id="modalVisualizarPlanoTitulo" type="button" title="Clique para ver o período de utilização" aria-label="Ver período de utilização do plano" style="padding:2px 0;border:0;background:transparent;color:white;font-size:16px;font-weight:700;text-align:left;text-decoration:underline dotted rgba(255,255,255,.55);text-underline-offset:4px;cursor:pointer;">Plano alimentar</button>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <button id="btnConcluirEdicaoPlanoVisualizado" type="button" style="display: none; height: 34px; padding: 0 12px; background: #dcfce7; color: #166534; border: none; border-radius: 8px; cursor: pointer; font-weight: 700;">Concluir Edição</button>
                                 <div data-visualizar-plano-actions style="display: flex; align-items: center; gap: 8px;"></div>
@@ -419,6 +419,16 @@ export class PlanoAlimentarNutricionista {
                         </div>
                         <div data-visualizar-plano-form style="padding: 10px; overflow: hidden; flex: 1; min-height: 0; background: #f8fafc;"></div>
                     </div>
+                </div>
+
+                <div id="modalPeriodoInfo" class="modal-overlay" style="display:none;z-index:16000;padding:16px;">
+                    <section role="dialog" aria-modal="true" aria-labelledby="modalPeriodoInfoTitulo" style="width:min(92vw,440px);margin:auto;overflow:hidden;border-radius:12px;background:white;box-shadow:0 16px 40px rgba(15,23,42,.24);">
+                        <header style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:#1a237e;color:white;">
+                            <strong id="modalPeriodoInfoTitulo">Período de utilização</strong>
+                            <button id="btnFecharPeriodoInfo" type="button" aria-label="Fechar período" style="width:32px;height:32px;border:0;border-radius:7px;background:rgba(255,255,255,.18);color:white;font-size:18px;cursor:pointer;">×</button>
+                        </header>
+                        <div id="modalPeriodoInfoConteudo" style="display:grid;gap:8px;padding:16px;color:#334155;"></div>
+                    </section>
                 </div>
 
                 <div id="modalEditarOpcaoPlano" class="modal-overlay" style="display: none;">
@@ -919,7 +929,6 @@ export class PlanoAlimentarNutricionista {
         const percentual = meta > 0 ? Math.min(100, (resumo.kcal / meta) * 100) : 0;
         return `
             <div style="height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px;">
-                <div style="flex:0 0 auto;">${this.renderTituloPeriodoPlano(plano)}</div>
                 ${this.visualizacaoPlanoEditando ? this.renderBarraEdicaoPlanoVisualizado(plano) : ''}
                 <div style="display:grid;grid-template-columns:minmax(210px,1.2fr) repeat(6,minmax(82px,1fr));gap:7px;flex:0 0 auto;overflow-x:auto;">
                     <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;padding:8px 10px;">
@@ -2539,6 +2548,9 @@ export class PlanoAlimentarNutricionista {
         }
 
         const modalVisualizarPlano = document.getElementById('modalVisualizarPlano');
+        document.getElementById('modalVisualizarPlanoTitulo')?.addEventListener('click', (event) => {
+            this.abrirPopupPeriodoPlano(event.currentTarget.dataset.planoId);
+        });
         if (modalVisualizarPlano) {
             modalVisualizarPlano.addEventListener('click', (e) => {
                 if (e.target === modalVisualizarPlano) {
@@ -2546,6 +2558,11 @@ export class PlanoAlimentarNutricionista {
                 }
             });
         }
+        document.getElementById('btnFecharPeriodoInfo')?.addEventListener('click', () => this.fecharPopupPeriodoPlano());
+        const modalPeriodoInfo = document.getElementById('modalPeriodoInfo');
+        modalPeriodoInfo?.addEventListener('click', (event) => {
+            if (event.target === modalPeriodoInfo) this.fecharPopupPeriodoPlano();
+        });
 
         const modalExportarPlano = document.getElementById('modalExportarPlano');
         if (modalExportarPlano) {
@@ -3589,14 +3606,34 @@ export class PlanoAlimentarNutricionista {
         const actionsWrapper = modal?.querySelector('[data-visualizar-plano-actions]');
         const concluirButton = document.getElementById('btnConcluirEdicaoPlanoVisualizado');
         if (formCriacaoOculto) formCriacaoOculto.innerHTML = '';
-        if (titulo) titulo.textContent = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
+        if (titulo) {
+            titulo.textContent = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
+            titulo.dataset.planoId = plano.id;
+        }
         if (actionsWrapper) actionsWrapper.innerHTML = this.renderAcoesPlanoVisualizacao(plano.id);
         if (concluirButton) concluirButton.style.display = this.visualizacaoPlanoEditando ? 'inline-flex' : 'none';
         if (formWrapper) formWrapper.innerHTML = this.renderPlanoVisualizacao(plano);
         if (modal) modal.style.display = 'flex';
     }
 
+    abrirPopupPeriodoPlano(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano) return;
+        const title = document.getElementById('modalPeriodoInfoTitulo');
+        const content = document.getElementById('modalPeriodoInfoConteudo');
+        if (title) title.textContent = 'Período de utilização';
+        if (content) content.innerHTML = `<strong style="font-size:16px;color:#1a237e;">${this.escapeHtml(plano.titulo_exibicao || 'Plano alimentar')}</strong><div><strong>Uso:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</div><small style="color:#64748b;">Referência do documento: ${this.escapeHtml(this.formatarDataExibicao(plano.id))}</small>`;
+        const modal = document.getElementById('modalPeriodoInfo');
+        if (modal) modal.style.display = 'flex';
+    }
+
+    fecharPopupPeriodoPlano() {
+        const modal = document.getElementById('modalPeriodoInfo');
+        if (modal) modal.style.display = 'none';
+    }
+
     fecharModalVisualizarPlano() {
+        this.fecharPopupPeriodoPlano();
         const modal = document.getElementById('modalVisualizarPlano');
         if (modal) modal.style.display = 'none';
         const actionsWrapper = modal?.querySelector('[data-visualizar-plano-actions]');
@@ -3941,7 +3978,10 @@ export class PlanoAlimentarNutricionista {
         const formWrapper = modal?.querySelector('[data-visualizar-plano-form]');
         const actionsWrapper = modal?.querySelector('[data-visualizar-plano-actions]');
         const concluirButton = document.getElementById('btnConcluirEdicaoPlanoVisualizado');
-        if (titulo) titulo.textContent = 'Editar Plano Alimentar';
+        if (titulo) {
+            titulo.textContent = 'Editar Plano Alimentar';
+            titulo.dataset.planoId = planoId;
+        }
         if (actionsWrapper) actionsWrapper.innerHTML = '';
         if (concluirButton) {
             concluirButton.textContent = 'Salvar';
