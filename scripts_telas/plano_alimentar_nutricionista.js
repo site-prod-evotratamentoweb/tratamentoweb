@@ -1970,19 +1970,8 @@ export class PlanoAlimentarNutricionista {
     }
 
     renderFormularioPeriodoPlano(plano = {}) {
-        const titleCandidates = [...(this.organizationPlanTitles || []), ...(this.planosList || []).map((item) => item.titulo_exibicao || '')];
-        const existingTitles = [...new Map(titleCandidates
-            .map((item) => String(item || '').trim())
-            .filter(Boolean)
-            .map((title) => [this.normalizarBusca(title), title])).values()]
-            .sort((left, right) => left.localeCompare(right, 'pt-BR'));
         return `
             <div style="display:grid;gap:14px;">
-                <label style="display:grid;gap:5px;color:#334155;font-size:13px;font-weight:700;">Título de exibição
-                    <input id="tituloExibicaoPlano" type="text" list="titulosExibicaoPlanoExistentes" maxlength="100" value="${this.escapeHtml(plano.titulo_exibicao || '')}" placeholder="Selecione ou digite. Ex.: Cardápio de Sexta" style="padding:10px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;">
-                    <datalist id="titulosExibicaoPlanoExistentes">${existingTitles.map((title) => `<option value="${this.escapeHtml(title)}"></option>`).join('')}</datalist>
-                    <small style="font-weight:400;color:#64748b;">Selecione um título existente ou digite outro. Na visão institucional, planos com o mesmo título são somados.</small>
-                </label>
                 <fieldset style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:12px;border:1px solid #c7d2fe;border-radius:9px;background:#eef2ff;">
                     <legend style="padding:0 5px;color:#312e81;font-size:12px;font-weight:700;">Período contínuo</legend>
                     <label style="font-size:12px;color:#475569;font-weight:600;">De
@@ -2046,7 +2035,7 @@ export class PlanoAlimentarNutricionista {
         document.getElementById('btnSalvarPeriodoPlano').textContent = 'Salvar período';
         document.getElementById('btnAdicionarDataPeriodo')?.addEventListener('click', () => this.adicionarDataPeriodoPlano());
         if (modal) modal.style.display = 'flex';
-        document.getElementById('tituloExibicaoPlano')?.focus();
+        document.getElementById('planoPeriodoInicio')?.focus();
     }
 
     fecharModalEditarPeriodo() {
@@ -2117,7 +2106,6 @@ export class PlanoAlimentarNutricionista {
     async salvarPeriodoPlano() {
         const plano = this.planosList.find((item) => item.id === this.periodoPlanoEditandoId);
         if (!plano || !this.selectedPaciente) return;
-        const titulo = String(document.getElementById('tituloExibicaoPlano')?.value || '').trim().slice(0, 100);
         const inicio = String(document.getElementById('planoPeriodoInicio')?.value || '').trim();
         const fim = String(document.getElementById('planoPeriodoFim')?.value || '').trim();
         const datas = [...new Set(this.periodoDatasRascunho || [])].sort();
@@ -2135,7 +2123,6 @@ export class PlanoAlimentarNutricionista {
             return;
         }
         const payload = {
-            titulo_exibicao: titulo,
             periodo_inicio: inicio,
             periodo_fim: fim,
             periodo_datas: datas,
@@ -2158,6 +2145,9 @@ export class PlanoAlimentarNutricionista {
                 <div style="display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;color:#1a237e;padding:0 2px 2px;">${this.planoEditando?.id ? 'Editar Plano Alimentar' : 'Novo Plano Alimentar'}
                     <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarParametros(${this.planoEditando?.id ? `'${this.planoEditando.id}'` : 'null'})" style="padding:7px 10px;border:1px solid #c7d2fe;border-radius:7px;background:#eef2ff;color:#312e81;cursor:pointer;font-size:12px;font-weight:700;">Editar Parâmetros</button>
                 </div>
+                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;flex:0 0 auto;">Nome do plano
+                    <input id="tituloExibicaoPlano" type="text" maxlength="100" value="${this.escapeHtml(this.planoEditando?.titulo_exibicao || '')}" placeholder="Ex.: Cardápio de sexta-feira" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;">
+                </label>
                 ${this.renderBaseNutricional()}
                 <div style="flex: 1; min-height: 0; overflow: hidden; padding-right: 2px; padding-bottom: 2px;">
                     ${this.renderRefeicoesPlano()}
@@ -4445,7 +4435,7 @@ export class PlanoAlimentarNutricionista {
                 periodo_inicio: periodoInicio,
                 periodo_fim: periodoFim,
                 periodo_datas: periodoDatas,
-                titulo_exibicao: this.planoEditando?.titulo_exibicao || '',
+                titulo_exibicao: String(document.getElementById('tituloExibicaoPlano')?.value || this.planoEditando?.titulo_exibicao || '').trim().slice(0, 100),
                 tipo_dieta: this.planoEditando ? (this.planoEditando.tipo_dieta || 'comum') : (this.parametrosPlanoRascunho.tipo_dieta || 'comum'),
                 dieta_especial_detalhes: this.planoEditando ? (this.planoEditando.dieta_especial_detalhes || '') : (this.parametrosPlanoRascunho.dieta_especial_detalhes || ''),
                 consistencia_prescrita: this.planoEditando ? (this.planoEditando.consistencia_prescrita || '') : (this.parametrosPlanoRascunho.consistencia_prescrita || ''),
