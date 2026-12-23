@@ -1438,6 +1438,11 @@ body.landing-page {
     align-items: center;
 }
 
+/* O primeiro indicador precisa ficar abaixo do cabeçalho fixo da landing page. */
+.marketing-panel-attendance .marketing-panel-inner {
+    padding-top: 232px;
+}
+
 .marketing-panel.is-content-right .marketing-panel-inner {
     justify-content: flex-end;
 }
@@ -1776,7 +1781,8 @@ body.landing-page {
     }
 
     .marketing-panel-inner,
-    .marketing-panel.is-content-right .marketing-panel-inner {
+    .marketing-panel.is-content-right .marketing-panel-inner,
+    .marketing-panel-attendance .marketing-panel-inner {
         min-height: max(100svh, 820px);
         padding-top: 380px;
         padding-bottom: 78px;
@@ -1841,7 +1847,8 @@ body.landing-page {
     }
 
     .marketing-panel-inner,
-    .marketing-panel.is-content-right .marketing-panel-inner {
+    .marketing-panel.is-content-right .marketing-panel-inner,
+    .marketing-panel-attendance .marketing-panel-inner {
         min-height: max(100svh, 790px);
         padding-top: 310px;
         padding-bottom: 70px;
