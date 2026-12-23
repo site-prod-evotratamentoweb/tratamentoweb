@@ -136,6 +136,7 @@ export class PlanoAlimentarNutricionista {
         this.itemOpcaoEditando = null;
         this.dragItemPlano = null;
         this.visualizacaoPlanoEditando = false;
+        this.visualizacaoModoPlano = 'tecnico';
         this.visualizacaoMealSelecionada = 'breakfast';
         this.visualizacaoOpcaoDestino = null;
         this.planoExportandoId = null;
@@ -762,9 +763,17 @@ export class PlanoAlimentarNutricionista {
                                     🎯 ${this.escapeHtml(plano.goals)}
                                 </span>
                             ` : ''}
-                            <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
-                            <button type="button" onclick="window.planoAlimentarInstance.imprimirCardapioSimplificado('${plano.id}')" title="Imprimir cardápio simplificado em A4 paisagem" aria-label="Imprimir cardápio simplificado" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Simplificado</button>
-                            <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano técnico detalhado em PDF A4 paisagem" aria-label="Imprimir cardápio técnico" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Técnico</button>
+                            ${organizationMode ? `
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'simplificado')" title="Exibir o cardápio simplificado da instituição" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Exibir Plano Simplificado</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'tecnico')" title="Exibir o plano técnico agregado da instituição" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Exibir Plano Técnico</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.imprimirMapaDerivacoesPlano('${plano.id}')" title="Abrir o mapa com derivações registradas nos planos individuais" style="height:34px;padding:0 11px;background:#b45309;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Mapa de Derivações</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.imprimirMapaDietasEspeciaisPlano('${plano.id}')" title="Abrir a rastreabilidade das dietas especiais dos pacientes ativos" style="height:34px;padding:0 11px;background:#7c3aed;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Mapa de Dietas Especiais</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaPlano('${plano.id}')" title="Preencher ficha técnica com ingredientes crus, rendimento e preparo" style="height:34px;padding:0 11px;background:#475569;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Ficha Técnica</button>
+                            ` : `
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.imprimirCardapioSimplificado('${plano.id}')" title="Imprimir cardápio simplificado em A4 paisagem" aria-label="Imprimir cardápio simplificado" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Simplificado</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano técnico detalhado em PDF A4 paisagem" aria-label="Imprimir cardápio técnico" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Técnico</button>
+                            `}
                             ${organizationMode ? '' : `
                                 <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
@@ -777,14 +786,53 @@ export class PlanoAlimentarNutricionista {
     }
 
     renderOrganizationPlan() {
+        const normativeNote = `<aside style="margin:0 0 10px;padding:10px 12px;border-left:4px solid #0f766e;border-radius:7px;background:#ecfdf5;color:#334155;font-size:12px;line-height:1.5;"><strong>CONSULTORIA NUTRICIONAL:</strong> estes cardápios e mapas são materiais de consultoria. A identificação da nutricionista autora não a designa como RT da ILPI/UAN nem equivale a ART/ARAAN no CRN. A consultora responde pelo serviço técnico prestado no escopo contratado; a instituição mantém o profissional formalmente designado. <strong>Obrigação normativa:</strong> manter as atividades, prescrições/registros individuais e rotinas sanitárias exigidas. <strong>Material complementar:</strong> os formatos de plano simplificado/técnico e mapas apoiam cozinha e rastreabilidade, sem substituir prontuário, prescrição, Manual de Boas Práticas ou POPs. Referências: RDC Anvisa 502/2021, arts. 13, 33 e 44–46; RDC Anvisa 216/2004, item 4.11; Resolução CFN 600/2018, art. 4º e Anexo II; Resolução CFN 795/2024; Lei Municipal de Salvador 9.525/2020, arts. 66 e 79–81; Lei BA 14.878/2025, arts. 124–140 e 210.</aside>`;
         if (!this.planosList.length) {
             return `<div class="empty-state" style="text-align:center;padding:60px;background:white;border-radius:1rem;">
+                ${normativeNote}
                 <span style="font-size:48px;opacity:.5;">📋</span>
                 <h3 style="margin-top:16px;">Nenhum plano atual para somar</h3>
                 <p style="color:#64748b;">Somente os planos atuais dos logins ativos entram na visão institucional.</p>
             </div>`;
         }
-        return this.renderPlanosList();
+        return `${normativeNote}${this.renderPlanosList()}`;
+    }
+
+    imprimirMapaDerivacoesPlano(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano || !this.isOrganizationPatientSelected()) return;
+        this.planoImpressaoAtual = plano;
+        const patients = Array.isArray(plano.includedPatients) ? plano.includedPatients : [];
+        const derivations = patients.filter((patient) => patient.tipo_dieta === 'especial'
+            || patient.preparacao_base_derivacao || patient.alteracao_derivacao || patient.substituicao_derivacao);
+        const rows = derivations.map((patient) => `<tr><td>${this.escapeHtml(patient.nome)}<br><small>${this.escapeHtml(patient.login)}</small></td><td>${patient.tipo_dieta === 'especial' ? this.escapeHtml(patient.dieta_especial_detalhes || 'Dieta especial · detalhamento pendente') : 'Dieta comum'}</td><td>${this.escapeHtml(patient.preparacao_base_derivacao || 'Não registrada')}</td><td>${this.escapeHtml(patient.alteracao_derivacao || 'Não registrada')}</td><td>${this.escapeHtml(patient.substituicao_derivacao || 'Não registrada')}</td><td>${this.escapeHtml(patient.consistencia_prescrita || 'Conforme prescrição individual')}</td></tr>`).join('');
+        const content = `<p class="map-note"><strong>MAPA DE DERIVAÇÕES · MATERIAL COMPLEMENTAR DE CONSULTORIA.</strong> Use as alterações registradas em cada plano individual. Este mapa não substitui a prescrição atual, o prontuário ou a conferência da equipe. Não inferir restrição ou consistência somente pelo diagnóstico.</p><table class="map-table"><thead><tr><th>Paciente / login</th><th>Dieta / condição registrada</th><th>Preparação-base</th><th>Alteração / retirada</th><th>Substituição / porção</th><th>Consistência</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Não há derivações registradas neste cardápio. Conferir as prescrições vigentes antes do uso.</td></tr>'}</tbody></table><p class="map-note">CONSULTORIA NUTRICIONAL: não designa a consultora como RT da ILPI/UAN nem equivale a ART/ARAAN no CRN. Referências: RDC Anvisa nº 502/2021, arts. 13, 33 e 44–46; RDC Anvisa nº 216/2004, item 4.11; Resoluções CFN nº 600/2018, art. 4º e Anexo II, e nº 795/2024; Lei Municipal de Salvador nº 9.525/2020, arts. 66 e 79–81; Lei BA nº 14.878/2025, arts. 124–140 e 210.</p>`;
+        const styles = '.map-table{width:100%;border-collapse:collapse;font-size:9pt}.map-table th,.map-table td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top}.map-table th{background:#eef2ff;color:#1a237e}.map-note{font-size:9pt;line-height:1.4;color:#475569;margin:8px 0}';
+        this.abrirDocumentoImpressaoCardapio(`Mapa de Derivações · ${plano.titulo_exibicao || 'Cardápio'}`, content, styles);
+    }
+
+    imprimirMapaDietasEspeciaisPlano(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano || !this.isOrganizationPatientSelected()) return;
+        this.planoImpressaoAtual = plano;
+        const specialPatients = (Array.isArray(plano.includedPatients) ? plano.includedPatients : [])
+            .filter((patient) => patient.tipo_dieta === 'especial');
+        const rows = specialPatients.map((patient) => `<tr><td><strong>${this.escapeHtml(patient.nome)}</strong><br><small>${this.escapeHtml(patient.login)}</small></td><td>${this.escapeHtml(patient.dieta_especial_detalhes || 'Detalhamento da dieta especial pendente')}</td><td>${this.escapeHtml(patient.consistencia_prescrita || 'Conferir prescrição vigente')}</td><td>${this.escapeHtml(patient.substituicao_derivacao || 'Conferir plano individual')}</td><td>${this.escapeHtml(this.formatarPeriodoUtilizacao(patient))}</td></tr>`).join('');
+        const content = `<p class="map-note"><strong>MAPA DE DIETAS ESPECIAIS · RASTREABILIDADE INDIVIDUAL · ACESSO RESTRITO.</strong> Esta lista reúne pacientes marcados como dieta especial nos planos atuais que compõem “${this.escapeHtml(plano.titulo_exibicao || 'Cardápio')}”. Confira cada item com a prescrição e o prontuário antes de preparar ou ofertar.</p><table class="map-table"><thead><tr><th>Paciente / login</th><th>Dieta especial registrada</th><th>Consistência prescrita</th><th>Substituições / cuidados</th><th>Período do plano</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Não há dietas especiais marcadas neste cardápio. A ausência de marcação não substitui a conferência do prontuário e das prescrições vigentes.</td></tr>'}</tbody></table><p class="map-note">Dado de saúde sensível: manter esta folha em local de acesso controlado e expor somente as informações necessárias à equipe. CONSULTORIA NUTRICIONAL: este mapa não designa a consultora como RT nem equivale a ART/ARAAN. Referências: RDC Anvisa nº 502/2021, arts. 6º, II, 13 e 33; Resolução CFN nº 600/2018, art. 4º e Anexo II; Resolução CFN nº 795/2024; LGPD (Lei nº 13.709/2018), arts. 5º, II, 6º e 11.</p>`;
+        const styles = '.map-table{width:100%;border-collapse:collapse;font-size:9pt}.map-table th,.map-table td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top}.map-table th{background:#eef2ff;color:#1a237e}.map-note{font-size:9pt;line-height:1.4;color:#475569;margin:8px 0}';
+        this.abrirDocumentoImpressaoCardapio(`Mapa de Dietas Especiais · ${plano.titulo_exibicao || 'Cardápio'}`, content, styles);
+    }
+
+    abrirFichaTecnicaPlano(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano || !this.isOrganizationPatientSelected()) return;
+        const janela = window.open('', '_blank');
+        if (!janela) return alert('Permita pop-ups para abrir a Ficha Técnica.');
+        const institution = this.escapeHtml(this.getOrganizationPatient().nome);
+        const title = this.escapeHtml(plano.titulo_exibicao || 'Cardápio');
+        janela.document.open();
+        janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Técnica · ${title}</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#172554;margin:20px}.top{display:flex;justify-content:space-between;border-bottom:2px solid #1a237e;padding-bottom:10px}.top h1{font-size:21px;margin:0;color:#1a237e}.note{padding:10px;margin:12px 0;background:#ecfdf5;border-left:4px solid #0f766e;font-size:12px;line-height:1.5}.fields{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;margin:14px 0}label{display:grid;gap:4px;font-weight:700;font-size:12px}input,textarea{font:inherit;width:100%;padding:7px;border:1px solid #94a3b8;border-radius:4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #94a3b8;padding:6px;text-align:left}th{background:#eef2ff}td input{border:0}.actions{display:flex;gap:8px;margin:12px 0}.actions button{padding:9px 14px;border:0;border-radius:6px;background:#1a237e;color:#fff;font-weight:700;cursor:pointer}.sign{margin-top:20px;display:flex;gap:40px}.sign span{width:300px;border-top:1px solid #334155;padding-top:5px;font-size:11px}@media print{body{margin:0}.actions button#add{display:none}input,textarea{border:0;padding:2px;border-radius:0}textarea{resize:none}}</style></head><body><header class="top"><h1>Ficha Técnica de Preparação</h1><strong>${institution}</strong></header><p class="note"><strong>DOCUMENTO COMPLEMENTAR DE CONSULTORIA.</strong> Preencher ingredientes e quantidades no estado cru, rendimento/per capita, modo de preparo e controles. Esta ficha não substitui Manual de Boas Práticas ou POPs. A nutricionista consultora responde pelo conteúdo técnico que elaborar, sem que este documento a designe como RT da ILPI/UAN. Referências: Resolução CFN nº 600/2018, Anexo II; RDC Anvisa nº 502/2021, arts. 45–46; RDC Anvisa nº 216/2004, item 4.11.</p><div class="fields"><label>Preparação<input value="${title}"></label><label>Código / versão<input></label><label>Rendimento pronto<input></label><label>Porção / per capita<input></label></div><table><thead><tr><th>Ingrediente cru</th><th>Quantidade</th><th>Unidade</th><th>Fator de correção / observação</th></tr></thead><tbody id="ingredients"><tr><td><input></td><td><input></td><td><input></td><td><input></td></tr></tbody></table><p><label>Modo de preparo<textarea rows="5"></textarea></label></p><p><label>Controles, alergênicos e observações<textarea rows="3"></textarea></label></p><div class="sign"><span>Nutricionista consultora / elaboradora · CRN</span><span>Data da elaboração / revisão</span></div><div class="actions"><button id="add" type="button">Adicionar ingrediente</button><button id="print" type="button">Baixar PDF / Imprimir</button></div><script>document.getElementById('add').addEventListener('click',()=>{const row=document.createElement('tr');for(let i=0;i<4;i++){const cell=document.createElement('td');cell.innerHTML='<input>';row.append(cell)}document.getElementById('ingredients').append(row)});document.getElementById('print').addEventListener('click',()=>window.print());<\/script></body></html>`);
+        janela.document.close();
     }
 
     renderRefeicaoCard(titulo, conteudo, modo = 'modal') {
@@ -809,7 +857,7 @@ export class PlanoAlimentarNutricionista {
             { id: 'supper', titulo: 'Ceia', icone: '⭐' }
         ];
         const emEdicao = modo === 'modal-edit';
-        const emModal = modo === 'modal' || emEdicao;
+        const emModal = modo === 'modal' || modo === 'modal-simplificado' || modo === 'modal-tecnico' || emEdicao;
         const altura = emModal ? 'minmax(0, 1fr)' : 'clamp(150px, 23vh, 220px)';
         const gap = modo === 'modal' ? '10px' : '8px';
         return `
@@ -825,7 +873,8 @@ export class PlanoAlimentarNutricionista {
             : [];
         const observacao = String(plano.observacoes_refeicoes?.[refeicao.id] || '').trim();
         const emEdicao = modo === 'modal-edit';
-        const emModal = modo === 'modal' || emEdicao;
+        const emModal = modo === 'modal' || modo === 'modal-simplificado' || modo === 'modal-tecnico' || emEdicao;
+        const modoSimplificado = modo === 'modal-simplificado';
         const altura = emModal ? '100%' : 'clamp(150px, 23vh, 220px)';
         const headerPadding = emModal ? '8px 10px' : '5px 8px';
         const headerFont = emModal ? '15px' : '12px';
@@ -844,7 +893,7 @@ export class PlanoAlimentarNutricionista {
                         ${emEdicao
                             ? `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.editarObservacaoPlanoSalvo('${plano.id}', '${refeicao.id}')" aria-label="Editar observações da refeição" title="Editar observações da refeição" style="height: 24px; min-width: 24px; padding: 0 7px; border: none; border-radius: 7px; background: ${observacao ? '#fef3c7' : '#e2e8f0'}; color: ${observacao ? '#92400e' : '#334155'}; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;">Obs</button>`
                             : (observacao ? `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.visualizarObservacaoPlanoSalvo('${plano.id}', '${refeicao.id}')" aria-label="Ver observações da refeição" title="Ver observações da refeição" style="height: 24px; min-width: 24px; padding: 0 7px; border: none; border-radius: 7px; background: #fef3c7; color: #92400e; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;">Obs</button>` : '')}
-                        <button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.abrirDetalhesNutricionaisRefeicaoSalva('${plano.id}', '${refeicao.id}')" aria-label="Ver detalhes nutricionais da refeição" title="Ver detalhes nutricionais da refeição" style="width: 24px; min-width: 24px; height: 24px; padding: 0; border: none; border-radius: 7px; background: #e0f2fe; color: #0369a1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">&#128065;</button>
+                        ${modoSimplificado ? '' : `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.abrirDetalhesNutricionaisRefeicaoSalva('${plano.id}', '${refeicao.id}')" aria-label="Ver detalhes nutricionais da refeição" title="Ver detalhes nutricionais da refeição" style="width: 24px; min-width: 24px; height: 24px; padding: 0; border: none; border-radius: 7px; background: #e0f2fe; color: #0369a1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">&#128065;</button>`}
                     </span>
                 </div>
                 <div style="padding: ${bodyPadding}; display: grid; align-content: start; grid-auto-rows: ${itemRows}; gap: ${itemGap}; overflow-y: auto; flex: 1; min-height: 0; ${emModal ? 'max-height: 219px;' : ''}">
@@ -939,7 +988,7 @@ export class PlanoAlimentarNutricionista {
         const proximaOpcaoIndex = opcoes.length > 1 ? (opcaoVisivelIndex + 1) % opcoes.length : opcaoVisivelIndex;
 
         const emEdicao = modo === 'modal-edit';
-        const emModal = modo === 'modal' || emEdicao;
+        const emModal = modo === 'modal' || modo === 'modal-simplificado' || modo === 'modal-tecnico' || emEdicao;
         const itemMinHeight = emModal ? '48px' : '34px';
         const itemPadding = emModal ? '7px' : '4px 5px';
         const itemFont = emModal ? '14px' : '11px';
@@ -977,7 +1026,7 @@ export class PlanoAlimentarNutricionista {
         `;
     }
 
-    renderPlanoVisualizacao(plano) {
+    renderPlanoVisualizacao(plano, modo = 'tecnico') {
         const resumo = this.calcularTotaisPlanoSalvo(plano, this.getRefeicoesPlano());
         const meta = Number(plano.meta_calorica || 0);
         const percentual = meta > 0 ? Math.min(100, (resumo.kcal / meta) * 100) : 0;
@@ -992,7 +1041,7 @@ export class PlanoAlimentarNutricionista {
                     ${[['Proteínas', resumo.proteinas], ['Carboidratos', resumo.carboidratos], ['Lipídios', resumo.gorduras], ['Fibras', resumo.fibras], ['Gord. saturada', resumo.gordurasSaturadas], ['Gord. trans', resumo.gordurasTrans]].map(([rotulo, valor]) => `<div style="min-width:82px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:7px;text-align:center;"><small style="display:block;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${rotulo}</small><strong style="color:#1e293b;">${this.formatarNumero(valor)} g</strong></div>`).join('')}
                 </div>
                 <div style="flex: 1; min-height: 0; overflow: hidden;">
-                    ${this.renderRefeicoesPlanoSalvo(plano, this.visualizacaoPlanoEditando ? 'modal-edit' : 'modal')}
+                    ${this.renderRefeicoesPlanoSalvo(plano, this.visualizacaoPlanoEditando ? 'modal-edit' : modo === 'simplificado' ? 'modal-simplificado' : 'modal-tecnico')}
                 </div>
             </div>
         `;
@@ -1037,7 +1086,8 @@ export class PlanoAlimentarNutricionista {
 
     renderAcoesPlanoVisualizacao(planoId) {
         if (this.isOrganizationPatientSelected()) {
-            return '<span style="font-size:12px;color:#dbeafe;font-weight:700;">Visão institucional · somente leitura</span>';
+            const simplificado = this.visualizacaoModoPlano === 'simplificado';
+            return `<span style="font-size:12px;color:#dbeafe;font-weight:700;">${simplificado ? 'Plano simplificado · consulta' : 'Plano técnico · consulta'}</span><button type="button" onclick="window.planoAlimentarInstance.${simplificado ? 'imprimirCardapioSimplificado' : 'exportarPlanoPdf'}('${planoId}')" style="height:34px;padding:0 12px;background:white;color:#1a237e;border:0;border-radius:8px;cursor:pointer;font-weight:700;">Baixar PDF ${simplificado ? 'simplificado' : 'técnico'}</button>`;
         }
         return `
             <div style="position: relative;">
@@ -2030,6 +2080,30 @@ export class PlanoAlimentarNutricionista {
                         <input id="metaCaloricaPlano" type="number" min="1" step="50" value="${this.escapeHtml(this.planoEditando?.meta_calorica || 1800)}" style="width:90px;height:30px;padding:4px 7px;border:1px solid #cbd5e1;border-radius:7px;"> kcal
                     </label>
                 </div>
+                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start;flex:0 0 auto;">
+                    <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Tipo de dieta do paciente
+                        <select id="tipoDietaPlano" style="padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:white;">
+                            <option value="comum" ${(this.planoEditando?.tipo_dieta || 'comum') === 'comum' ? 'selected' : ''}>Dieta comum</option>
+                            <option value="especial" ${this.planoEditando?.tipo_dieta === 'especial' ? 'selected' : ''}>Dieta especial</option>
+                        </select>
+                    </label>
+                    <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Descrição da dieta especial
+                        <input id="detalhesDietaEspecialPlano" maxlength="300" value="${this.escapeHtml(this.planoEditando?.dieta_especial_detalhes || '')}" placeholder="Ex.: pastosa, diabetes, disfagia" style="padding:8px;border:1px solid #cbd5e1;border-radius:7px;">
+                    </label>
+                    <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Consistência prescrita
+                        <input id="consistenciaDietaPlano" maxlength="120" value="${this.escapeHtml(this.planoEditando?.consistencia_prescrita || '')}" placeholder="Ex.: branda, pastosa homogênea" style="padding:8px;border:1px solid #cbd5e1;border-radius:7px;">
+                    </label>
+                    <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Preparação-base / refeição
+                        <input id="preparacaoBaseDerivacaoPlano" maxlength="180" value="${this.escapeHtml(this.planoEditando?.preparacao_base_derivacao || '')}" placeholder="Ex.: bolo de aipim no lanche" style="padding:8px;border:1px solid #cbd5e1;border-radius:7px;">
+                    </label>
+                    <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Alteração, retirada ou ajuste
+                        <textarea id="alteracaoDerivacaoPlano" rows="2" maxlength="500" placeholder="O que será alterado conforme a prescrição?" style="padding:8px;border:1px solid #cbd5e1;border-radius:7px;resize:vertical;">${this.escapeHtml(this.planoEditando?.alteracao_derivacao || '')}</textarea>
+                    </label>
+                    <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Substituição / porção equivalente
+                        <textarea id="substituicaoDerivacaoPlano" rows="2" maxlength="500" placeholder="Alimento e porção substituta, quando indicada" style="padding:8px;border:1px solid #cbd5e1;border-radius:7px;resize:vertical;">${this.escapeHtml(this.planoEditando?.substituicao_derivacao || '')}</textarea>
+                    </label>
+                </div>
+                <small style="flex:0 0 auto;color:#64748b;">A classificação e as derivações devem refletir a prescrição atual. Não inferir consistência ou restrição apenas pelo diagnóstico.</small>
                 ${this.renderBaseNutricional()}
                 <div style="flex: 1; min-height: 0; overflow: hidden; padding-right: 2px; padding-bottom: 2px;">
                     ${this.renderRefeicoesPlano()}
@@ -3746,6 +3820,19 @@ export class PlanoAlimentarNutricionista {
                         includedPatientCount: includedLogins.length,
                         currentPlanCount: entries.length,
                         includedLogins,
+                        includedPatients: entries.map(({ patient, plan }) => ({
+                            login: patient.login,
+                            nome: patient.nome || patient.name || patient.login,
+                            tipo_dieta: plan.tipo_dieta === 'especial' ? 'especial' : 'comum',
+                            dieta_especial_detalhes: String(plan.dieta_especial_detalhes || '').trim(),
+                            consistencia_prescrita: String(plan.consistencia_prescrita || '').trim(),
+                            preparacao_base_derivacao: String(plan.preparacao_base_derivacao || '').trim(),
+                            alteracao_derivacao: String(plan.alteracao_derivacao || '').trim(),
+                            substituicao_derivacao: String(plan.substituicao_derivacao || '').trim(),
+                            derivacoes_cardapio: String(plan.derivacoes_cardapio || '').trim(),
+                            periodo_inicio: String(plan.periodo_inicio || ''),
+                            periodo_fim: String(plan.periodo_fim || '')
+                        })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
                         meta_calorica: entries.reduce((total, { plan }) => total + (Number(plan.meta_calorica) || 0), 0),
                         periodo_datas: [...new Set(entries.flatMap(({ plan }) => Array.isArray(plan.periodo_datas) ? plan.periodo_datas : []))].sort(),
                         itens_plano: {},
@@ -3835,11 +3922,12 @@ export class PlanoAlimentarNutricionista {
         this.abrirModalVisualizarPlano(planoId);
     }
 
-    abrirModalVisualizarPlano(planoId) {
+    abrirModalVisualizarPlano(planoId, modo = 'tecnico') {
         const plano = this.planosList.find((registro) => registro.id === planoId);
         if (!plano) return;
 
         if (this.isOrganizationPatientSelected()) this.visualizacaoPlanoEditando = false;
+        this.visualizacaoModoPlano = modo === 'simplificado' ? 'simplificado' : 'tecnico';
 
         this.planoExpandido = planoId;
         const modal = document.getElementById('modalVisualizarPlano');
@@ -3850,12 +3938,15 @@ export class PlanoAlimentarNutricionista {
         const concluirButton = document.getElementById('btnConcluirEdicaoPlanoVisualizado');
         if (formCriacaoOculto) formCriacaoOculto.innerHTML = '';
         if (titulo) {
-            titulo.textContent = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
+            const tituloPlano = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
+            titulo.textContent = this.isOrganizationPatientSelected()
+                ? `${tituloPlano} · Plano ${this.visualizacaoModoPlano}`
+                : tituloPlano;
             titulo.dataset.planoId = plano.id;
         }
         if (actionsWrapper) actionsWrapper.innerHTML = this.renderAcoesPlanoVisualizacao(plano.id);
         if (concluirButton) concluirButton.style.display = this.visualizacaoPlanoEditando ? 'inline-flex' : 'none';
-        if (formWrapper) formWrapper.innerHTML = this.renderPlanoVisualizacao(plano);
+        if (formWrapper) formWrapper.innerHTML = this.renderPlanoVisualizacao(plano, this.visualizacaoModoPlano);
         if (modal) modal.style.display = 'flex';
     }
 
@@ -4296,6 +4387,17 @@ export class PlanoAlimentarNutricionista {
                 periodo_fim: periodoFim,
                 periodo_datas: periodoDatas,
                 titulo_exibicao: this.planoEditando?.titulo_exibicao || '',
+                tipo_dieta: document.getElementById('tipoDietaPlano')?.value === 'especial' ? 'especial' : 'comum',
+                dieta_especial_detalhes: document.getElementById('tipoDietaPlano')?.value === 'especial' ? String(document.getElementById('detalhesDietaEspecialPlano')?.value || '').trim().slice(0, 300) : '',
+                consistencia_prescrita: String(document.getElementById('consistenciaDietaPlano')?.value || '').trim().slice(0, 120),
+                preparacao_base_derivacao: String(document.getElementById('preparacaoBaseDerivacaoPlano')?.value || '').trim().slice(0, 180),
+                alteracao_derivacao: String(document.getElementById('alteracaoDerivacaoPlano')?.value || '').trim().slice(0, 500),
+                substituicao_derivacao: String(document.getElementById('substituicaoDerivacaoPlano')?.value || '').trim().slice(0, 500),
+                derivacoes_cardapio: [
+                    String(document.getElementById('preparacaoBaseDerivacaoPlano')?.value || '').trim(),
+                    String(document.getElementById('alteracaoDerivacaoPlano')?.value || '').trim(),
+                    String(document.getElementById('substituicaoDerivacaoPlano')?.value || '').trim()
+                ].filter(Boolean).join(' · ').slice(0, 1200),
                 atual: true,
                 criado_por: this.userInfo.login,
                 data_criacao: agora.toISOString()
