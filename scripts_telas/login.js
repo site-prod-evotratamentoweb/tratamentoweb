@@ -143,7 +143,7 @@ export class LoginManager {
                     </section>
 
                     <section class="marketing-panel marketing-panel-professionals" id="profissionais" data-landing-section="profissionais" aria-labelledby="professionals-title">
-                        <div class="marketing-panel-media" role="img" aria-label="Profissional realizando atendimento de saúde personalizado pela internet"></div>
+                        <div class="marketing-panel-media" role="img" aria-label="Nutricionista negro de jaleco usando um computador em atendimento digital"></div>
                         <div class="marketing-panel-shade"></div>
                         <div class="marketing-shell marketing-panel-inner">
                             <div class="marketing-panel-content">

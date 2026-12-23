@@ -1397,10 +1397,15 @@ body.landing-page {
         linear-gradient(180deg, rgba(255, 255, 255, .05) 65%, rgba(255, 255, 255, .34) 100%);
 }
 
-.marketing-panel-attendance .marketing-panel-media,
-.marketing-panel-professionals .marketing-panel-media {
+.marketing-panel-attendance .marketing-panel-media {
     background-image: url('/imagens/landing/atendimento-digital.jpg');
     background-position: 68% center;
+}
+
+.marketing-panel-professionals .marketing-panel-media {
+    /* Free Pexels photo by Ivan S: https://www.pexels.com/photo/a-doctor-working-on-his-laptop-4989174/ */
+    background-image: url('/imagens/landing/profissional-saude-negro.jpg');
+    background-position: 70% center;
 }
 
 .marketing-panel-gamification .marketing-panel-media {
