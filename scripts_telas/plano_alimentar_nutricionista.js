@@ -765,7 +765,6 @@ export class PlanoAlimentarNutricionista {
                             <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
                             <button type="button" onclick="window.planoAlimentarInstance.imprimirCardapioSimplificado('${plano.id}')" title="Imprimir cardápio simplificado em A4 paisagem" aria-label="Imprimir cardápio simplificado" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Simplificado</button>
                             <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano técnico detalhado em PDF A4 paisagem" aria-label="Imprimir cardápio técnico" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Técnico</button>
-                            <button type="button" onclick="window.planoAlimentarInstance.imprimirMapaCardapio('${plano.id}')" title="Imprimir mapa de produção deste cardápio" aria-label="Imprimir mapa do cardápio" style="height:34px;padding:0 11px;background:#b45309;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Mapa do cardápio</button>
                             ${organizationMode ? '' : `
                                 <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
@@ -4667,23 +4666,6 @@ export class PlanoAlimentarNutricionista {
         const resumoHtml = `<section class="summary"><div class="metric"><div class="metric-label">Meta calórica</div><div class="metric-value">${this.formatarNumero(resumo.kcal, 0)} / ${meta ? this.formatarNumero(meta, 0) : '--'} kcal</div><div class="energy-line"><i style="width:${percentual}%"></i></div></div>${metricas.map(([label, value]) => `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${this.formatarNumero(value)} g</div></div>`).join('')}</section>`;
         const meals = this.montarRefeicoesPdfPlano(plano).map((meal) => `<article class="meal"><h2>${this.escapeHtml(meal.titulo)}</h2>${meal.linhas.length ? `<ul>${meal.linhas.map((line) => `<li>${this.escapeHtml(line)}</li>`).join('')}</ul>` : '<div class="empty">Sem alimentos cadastrados.</div>'}</article>`).join('');
         this.abrirDocumentoImpressaoCardapio(plano.titulo_exibicao || 'Cardápio', `${resumoHtml}<section class="meals">${meals}</section>`);
-    }
-
-    imprimirMapaCardapio(planoId) {
-        const plano = this.planosList.find((item) => item.id === planoId);
-        if (!plano) return;
-        this.planoImpressaoAtual = plano;
-        const meals = this.montarRefeicoesPdfPlano(plano).map((meal) => {
-            const rows = meal.linhas.map((line) => {
-                const separator = line.lastIndexOf(' - ');
-                const name = separator > 0 ? line.slice(0, separator) : line;
-                const quantity = separator > 0 ? line.slice(separator + 3) : 'Conferir quantidade';
-                return `<tr><td>${this.escapeHtml(name)}</td><td>${this.escapeHtml(quantity)}</td></tr>`;
-            }).join('');
-            return `<section class="map-meal"><h2>${this.escapeHtml(meal.titulo)}</h2>${rows ? `<table><thead><tr><th>Alimento</th><th>Quantidade</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">Sem alimentos cadastrados.</div>'}</section>`;
-        }).join('');
-        const note = '<p class="map-note">Quantidades consolidadas do cardápio atual. Na visão institucional, representam a soma dos planos dos logins ativos incluídos.</p>';
-        this.abrirDocumentoImpressaoCardapio(`Mapa do cardápio · ${plano.titulo_exibicao || 'Cardápio'}`, `<section class="map-grid">${meals}</section>${note}`, '.map-meal{min-height:50mm}.map-meal td:first-child{width:68%}');
     }
 
     async exportarPlanoPdf(planoId) {
