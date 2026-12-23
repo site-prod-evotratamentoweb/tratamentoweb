@@ -776,7 +776,7 @@ export class PlanoAlimentarNutricionista {
                                 <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano técnico detalhado em PDF A4 paisagem" aria-label="Imprimir cardápio técnico" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Técnico</button>
                             `}
                             ${organizationMode ? '' : `
-                                <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarParametros('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Parâmetros</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
                             `}
                         </div>
@@ -1678,12 +1678,11 @@ export class PlanoAlimentarNutricionista {
         const alimentos = this.filtrarAlimentos(termo);
         const alimentosLista = this.listarAlimentosSelecao(termoLista);
         return `
-            <div class="plan-food-toolbar" style="background: #f8fafc; border: 1px solid #dbe3ef; border-radius: 12px; padding: 4px 8px; margin-bottom: 6px; flex: 0 0 auto; overflow: visible; height: 66px; box-sizing: border-box; position: relative; z-index: 20;">
+            <div class="plan-food-toolbar" style="background: #f8fafc; border: 1px solid #dbe3ef; border-radius: 12px; padding: 4px 8px; margin-bottom: 6px; flex: 0 0 auto; overflow: visible; height: 42px; box-sizing: border-box; position: relative; z-index: 20;">
                 <div class="plan-food-toolbar-grid" style="display: grid; grid-template-columns: minmax(260px, 1.25fr) minmax(0, 3.75fr); gap: 8px; align-items: start; min-width: 0; height: 100%;">
-                    <label style="display: grid; grid-template-rows: 16px 30px; gap: 4px; min-width: 0; align-items: start;">
-                        <span style="font-size: 11px; color: #334155; font-weight: 700; line-height: 1; white-space: nowrap;">Pesquisar Alimento</span>
+                    <label style="display: grid; grid-template-rows: 30px; min-width: 0; align-items: start;">
                         <span style="display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 5px; position: relative;">
-                            <input id="foodSearch" autocomplete="off" placeholder="Digite o alimento" style="width: 100%; min-width: 0; padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 8px; height: 30px; font-size: 13px;" value="${this.escapeHtml(termo)}">
+                            <input id="foodSearch" autocomplete="off" aria-label="Pesquisar alimento" placeholder="Pesquisar alimento" style="width: 100%; min-width: 0; padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 8px; height: 30px; font-size: 13px;" value="${this.escapeHtml(termo)}">
                             <button id="btnAbrirSelecaoAlimento" type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance?.abrirModalSelecaoAlimentos()" title="Selecionar alimentos na lista" aria-label="Selecionar alimentos na lista" style="width: 58px; height: 30px; border: none; border-radius: 8px; background: #e2e8f0; color: #334155; cursor: pointer; font-size: 12px; font-weight: 700;">Lista</button>
                         </span>
                     </label>
@@ -2147,7 +2146,7 @@ export class PlanoAlimentarNutricionista {
         return `
             <div style="display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; overflow: hidden;">
                 <div style="display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;color:#1a237e;padding:0 2px 2px;">${this.planoEditando?.id ? 'Editar Plano Alimentar' : 'Novo Plano Alimentar'}
-                    <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarParametros(${this.planoEditando?.id ? `'${this.planoEditando.id}'` : 'null'})" style="padding:7px 10px;border:1px solid #c7d2fe;border-radius:7px;background:#eef2ff;color:#312e81;cursor:pointer;font-size:12px;font-weight:700;">Editar Parâmetros</button>
+                    ${this.planoEditando?.id ? '' : `<button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarParametros(null)" style="padding:7px 10px;border:1px solid #c7d2fe;border-radius:7px;background:#eef2ff;color:#312e81;cursor:pointer;font-size:12px;font-weight:700;">Definir Parâmetros</button>`}
                 </div>
                 ${this.renderBaseNutricional()}
                 <div style="flex: 1; min-height: 0; overflow: hidden; padding-right: 2px; padding-bottom: 2px;">
@@ -2172,9 +2171,7 @@ export class PlanoAlimentarNutricionista {
             <div style="display: flex; flex-direction: column; gap: 14px; height: 100%; overflow: hidden;">
                 <div style="background: #f8fafc; border: 1px solid #dbe3ef; border-radius: 12px; padding: 14px; flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 12px;">
                     <div style="display: grid; grid-template-columns: minmax(220px, 1fr) auto auto auto auto auto; gap: 8px; align-items: end; flex: 0 0 auto;">
-                        <label style="font-size: 12px; color: #475569;">Pesquisar Alimento
-                            <input id="listaFoodSearch" autocomplete="off" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;" value="${this.escapeHtml(termo)}">
-                        </label>
+                        <input id="listaFoodSearch" autocomplete="off" aria-label="Pesquisar alimento" placeholder="Pesquisar alimento" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;" value="${this.escapeHtml(termo)}">
                         <button id="btnConfigAlimentos" type="button" style="padding: 10px 14px; border: none; border-radius: 8px; background: #475569; color: white; cursor: pointer; font-weight: 600;">Configurações</button>
                         <button id="btnNovoAlimento" type="button" style="padding: 10px 14px; border: none; border-radius: 8px; background: #0f766e; color: white; cursor: pointer; font-weight: 600;">Novo Alimento</button>
                         <button id="btnAtualizarListaTaco" type="button" style="padding: 10px 14px; border: none; border-radius: 8px; background: #15803d; color: white; cursor: pointer; font-weight: 600;">Atualizar TACO</button>
