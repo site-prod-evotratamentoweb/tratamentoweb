@@ -2609,6 +2609,9 @@ export class PlanoAlimentarNutricionista {
         }
 
         const modalVisualizarPlano = document.getElementById('modalVisualizarPlano');
+        document.querySelectorAll('[data-periodo-plano-id]').forEach((button) => {
+            button.addEventListener('click', (event) => this.abrirPopupPeriodoPlano(event.currentTarget.dataset.periodoPlanoId));
+        });
         document.getElementById('modalVisualizarPlanoTitulo')?.addEventListener('click', (event) => {
             this.abrirPopupPeriodoPlano(event.currentTarget.dataset.planoId);
         });
@@ -3817,8 +3820,14 @@ export class PlanoAlimentarNutricionista {
         if (!plano) return;
         const title = document.getElementById('modalPeriodoInfoTitulo');
         const content = document.getElementById('modalPeriodoInfoConteudo');
-        if (title) title.textContent = 'Período de utilização';
-        if (content) content.innerHTML = `<strong style="font-size:16px;color:#1a237e;">${this.escapeHtml(plano.titulo_exibicao || 'Plano alimentar')}</strong><div><strong>Uso:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</div><small style="color:#64748b;">Referência do documento: ${this.escapeHtml(this.formatarDataExibicao(plano.id))}</small>`;
+        const institutionLogins = this.isOrganizationPatientSelected() && Array.isArray(plano.includedLogins)
+            ? `<section style="margin-top:6px;padding:12px;border:1px solid #c7d2fe;border-radius:9px;background:#eef2ff;"><strong style="color:#312e81;">Logins ativos que compõem este cardápio (${plano.includedLogins.length})</strong><ul style="margin:8px 0 0;padding-left:20px;color:#334155;">${plano.includedLogins.map((login) => `<li>${this.escapeHtml(login)}</li>`).join('')}</ul></section>`
+            : '';
+        const reference = this.isOrganizationPatientSelected()
+            ? '<small style="color:#64748b;">Composição calculada a partir dos planos atuais desses logins.</small>'
+            : `<small style="color:#64748b;">Referência do documento: ${this.escapeHtml(this.formatarDataExibicao(plano.id))}</small>`;
+        if (title) title.textContent = this.isOrganizationPatientSelected() ? 'Cardápio institucional' : 'Período de utilização';
+        if (content) content.innerHTML = `<strong style="font-size:16px;color:#1a237e;">${this.escapeHtml(plano.titulo_exibicao || 'Plano alimentar')}</strong><div><strong>Uso:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</div>${reference}${institutionLogins}`;
         const modal = document.getElementById('modalPeriodoInfo');
         if (modal) modal.style.display = 'flex';
     }
@@ -4941,10 +4950,7 @@ export class PlanoAlimentarNutricionista {
 
     renderTituloPeriodoPlano(plano) {
         const titulo = String(plano?.titulo_exibicao || '').trim() || 'Plano alimentar';
-        const participatingLogins = this.isOrganizationPatientSelected() && Array.isArray(plano?.includedLogins)
-            ? `<br><strong>Logins que compõem este cardápio:</strong><br><span style="color:#475569;overflow-wrap:anywhere;">${this.escapeHtml(plano.includedLogins.join(', '))}</span>`
-            : '';
-        return `<details onclick="event.stopPropagation()" style="min-width:0;color:#1a237e;"><summary style="cursor:pointer;font-size:16px;font-weight:700;">${this.escapeHtml(titulo)}</summary><div style="margin-top:5px;padding:7px 9px;border-radius:7px;background:#eef2ff;color:#312e81;font-size:12px;"><strong>Período de utilização:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}<br><span style="color:#64748b;">Documento de ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</span>${participatingLogins}</div></details>`;
+        return `<button type="button" data-periodo-plano-id="${this.escapeHtml(plano.id)}" aria-haspopup="dialog" title="Ver período${this.isOrganizationPatientSelected() ? ' e logins do cardápio' : ''}" style="min-width:0;max-width:100%;padding:0;border:0;background:transparent;color:#1a237e;text-align:left;cursor:pointer;font:inherit;font-size:16px;font-weight:700;overflow-wrap:anywhere;">${this.escapeHtml(titulo)} <span aria-hidden="true" style="font-size:13px;color:#64748b;">ⓘ</span></button>`;
     }
 
     formatarDataCriacaoPlano(plano) {
