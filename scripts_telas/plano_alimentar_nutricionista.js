@@ -756,14 +756,16 @@ export class PlanoAlimentarNutricionista {
                             ${this.renderTituloPeriodoPlano(plano)}
                         </div>
                         
-                        <div style="display: flex; align-items: center; gap: 8px; margin-left: 4px;">
+                        <div style="display: flex; align-items: center; gap: 8px; margin-left: 4px; flex-wrap: wrap;">
                             ${plano.goals ? `
                                 <span style="color: #475569; font-size: 14px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                                     🎯 ${this.escapeHtml(plano.goals)}
                                 </span>
                             ` : ''}
                             <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
-                            <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano em PDF A4 paisagem" aria-label="Imprimir plano em PDF A4 paisagem" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Imprimir PDF</button>
+                            <button type="button" onclick="window.planoAlimentarInstance.imprimirCardapioSimplificado('${plano.id}')" title="Imprimir cardápio simplificado em A4 paisagem" aria-label="Imprimir cardápio simplificado" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Simplificado</button>
+                            <button type="button" onclick="window.planoAlimentarInstance.exportarPlanoPdf('${plano.id}')" title="Imprimir plano técnico detalhado em PDF A4 paisagem" aria-label="Imprimir cardápio técnico" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Técnico</button>
+                            <button type="button" onclick="window.planoAlimentarInstance.imprimirMapaCardapio('${plano.id}')" title="Imprimir mapa de produção deste cardápio" aria-label="Imprimir mapa do cardápio" style="height:34px;padding:0 11px;background:#b45309;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Mapa do cardápio</button>
                             ${organizationMode ? '' : `
                                 <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
@@ -4636,6 +4638,52 @@ export class PlanoAlimentarNutricionista {
         } catch (_error) {
             return '';
         }
+    }
+
+    abrirDocumentoImpressaoCardapio(subtitulo, conteudo, estilos = '') {
+        const janela = window.open('', '_blank');
+        if (!janela) {
+            alert('Permita pop-ups para imprimir o cardápio.');
+            return;
+        }
+        const logo = `${window.location.origin}/imagens/logo.png`;
+        janela.document.open();
+        janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${this.escapeHtml(subtitulo)}</title><style>
+            @page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172554;margin:0;background:#fff}.page{width:100%}.top{height:14mm;display:flex;align-items:center;justify-content:space-between;gap:8mm;padding:0 2mm 2mm;border-bottom:2px solid #1a237e}.brand{height:11mm;width:34mm;object-fit:contain;object-position:left center}.heading{flex:1;min-width:0}.heading h1{font-size:17pt;line-height:1.1;margin:0;color:#1a237e}.heading p{font-size:8pt;margin:2px 0 0;color:#64748b}.organization{font-size:10pt;font-weight:700;text-align:right;color:#1a237e}.summary{display:grid;grid-template-columns:1.45fr repeat(6,1fr);gap:2mm;margin:3mm 0}.metric{min-width:0;border:1px solid #dbe3ef;border-radius:3mm;padding:2mm;text-align:center;background:#f8fafc}.metric:first-child{background:#eef2ff;border-color:#c7d2fe;text-align:left}.metric-label{font-size:7.5pt;color:#64748b;white-space:nowrap}.metric-value{font-size:10pt;font-weight:700;margin-top:1mm;color:#172554}.energy-line{height:2mm;margin-top:1mm;background:#cbd5e1;border-radius:9px;overflow:hidden}.energy-line i{height:100%;display:block;background:#f97316}.meals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2.5mm;height:calc(198mm - 14mm - 18mm - 5mm)}.meal{min-height:0;border:1px solid #dbe3ef;border-radius:2.5mm;overflow:hidden;display:flex;flex-direction:column}.meal h2{margin:0;padding:2mm 2.5mm;background:#f1f5f9;color:#1a237e;font-size:10pt;line-height:1.1}.meal ul{list-style:none;margin:0;padding:2mm;display:grid;align-content:start;gap:1mm}.meal li{border:1px solid #dbe3ef;border-left:1mm solid #1a237e;border-radius:1.5mm;background:#f8fafc;padding:1.6mm 2mm;font-size:8.5pt;line-height:1.15;overflow-wrap:anywhere}.empty{padding:3mm;color:#94a3b8;font-size:8pt;font-style:italic}.map-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}.map-meal{border:1px solid #dbe3ef;border-radius:2mm;overflow:hidden;break-inside:avoid}.map-meal h2{margin:0;padding:2mm;background:#f1f5f9;color:#1a237e;font-size:10pt}.map-meal table{width:100%;border-collapse:collapse;font-size:8pt}.map-meal td,.map-meal th{padding:1.2mm 2mm;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}.map-meal th{color:#64748b;font-size:7pt;text-transform:uppercase}.map-meal td:last-child,.map-meal th:last-child{text-align:right;white-space:nowrap}.map-note{margin:2mm 0 0;color:#64748b;font-size:7.5pt}
+            ${estilos}
+            @media screen{body{background:#e2e8f0;padding:12px}.page{max-width:1120px;margin:auto;background:white;padding:12px;box-shadow:0 3px 20px #0002}.meals{height:calc(min(198mm,calc(100vh - 120px)) - 37mm)}}@media print{body{background:white}.page{padding:0}}
+        </style></head><body><main class="page"><header class="top"><img class="brand" src="${logo}" alt="TratamentoWeb"><div class="heading"><h1>${this.escapeHtml(subtitulo)}</h1><p>${this.escapeHtml(this.formatarPeriodoUtilizacao(this.planoImpressaoAtual || {}))}</p></div><div class="organization">${this.escapeHtml(this.selectedPaciente?.nome || '')}</div></header>${conteudo}</main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));<\/script></body></html>`);
+        janela.document.close();
+    }
+
+    imprimirCardapioSimplificado(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano) return;
+        this.planoImpressaoAtual = plano;
+        const resumo = this.calcularTotaisPlanoSalvo(plano, this.getRefeicoesPlano());
+        const meta = Number(plano.meta_calorica || 0);
+        const percentual = meta > 0 ? Math.min(100, (resumo.kcal / meta) * 100) : 0;
+        const metricas = [['Proteínas', resumo.proteinas], ['Carboidratos', resumo.carboidratos], ['Lipídios', resumo.gorduras], ['Fibras', resumo.fibras], ['Gord. saturada', resumo.gordurasSaturadas], ['Gord. trans', resumo.gordurasTrans]];
+        const resumoHtml = `<section class="summary"><div class="metric"><div class="metric-label">Meta calórica</div><div class="metric-value">${this.formatarNumero(resumo.kcal, 0)} / ${meta ? this.formatarNumero(meta, 0) : '--'} kcal</div><div class="energy-line"><i style="width:${percentual}%"></i></div></div>${metricas.map(([label, value]) => `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${this.formatarNumero(value)} g</div></div>`).join('')}</section>`;
+        const meals = this.montarRefeicoesPdfPlano(plano).map((meal) => `<article class="meal"><h2>${this.escapeHtml(meal.titulo)}</h2>${meal.linhas.length ? `<ul>${meal.linhas.map((line) => `<li>${this.escapeHtml(line)}</li>`).join('')}</ul>` : '<div class="empty">Sem alimentos cadastrados.</div>'}</article>`).join('');
+        this.abrirDocumentoImpressaoCardapio(plano.titulo_exibicao || 'Cardápio', `${resumoHtml}<section class="meals">${meals}</section>`);
+    }
+
+    imprimirMapaCardapio(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano) return;
+        this.planoImpressaoAtual = plano;
+        const meals = this.montarRefeicoesPdfPlano(plano).map((meal) => {
+            const rows = meal.linhas.map((line) => {
+                const separator = line.lastIndexOf(' - ');
+                const name = separator > 0 ? line.slice(0, separator) : line;
+                const quantity = separator > 0 ? line.slice(separator + 3) : 'Conferir quantidade';
+                return `<tr><td>${this.escapeHtml(name)}</td><td>${this.escapeHtml(quantity)}</td></tr>`;
+            }).join('');
+            return `<section class="map-meal"><h2>${this.escapeHtml(meal.titulo)}</h2>${rows ? `<table><thead><tr><th>Alimento</th><th>Quantidade</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">Sem alimentos cadastrados.</div>'}</section>`;
+        }).join('');
+        const note = '<p class="map-note">Quantidades consolidadas do cardápio atual. Na visão institucional, representam a soma dos planos dos logins ativos incluídos.</p>';
+        this.abrirDocumentoImpressaoCardapio(`Mapa do cardápio · ${plano.titulo_exibicao || 'Cardápio'}`, `<section class="map-grid">${meals}</section>${note}`, '.map-meal{min-height:50mm}.map-meal td:first-child{width:68%}');
     }
 
     async exportarPlanoPdf(planoId) {
