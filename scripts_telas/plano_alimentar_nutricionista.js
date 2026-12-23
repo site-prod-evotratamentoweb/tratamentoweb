@@ -735,6 +735,7 @@ export class PlanoAlimentarNutricionista {
 
         return planosOrdenados.map((plano, index) => {
             const planoAtual = this.isPlanoAtual(plano, planosOrdenados, index);
+            const organizationMode = this.isOrganizationPatientSelected();
             
             return `
                 <div class="plano-card" style="
@@ -747,7 +748,9 @@ export class PlanoAlimentarNutricionista {
                     <!-- Cabeçalho do Card -->
                     <div style="padding: 12px 14px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                            ${planoAtual ? `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', false)" title="Marcar este plano como fora de uso" aria-label="Marcar como fora de uso" style="background:#22c55e;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">EM USO</button>` : `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', true)" title="Marcar este plano como em uso" aria-label="Marcar como em uso" style="background:#64748b;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">Marcar em uso</button>`}
+                            ${organizationMode
+                                ? `<span style="background:#e0e7ff;color:#3730a3;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:700;">SOMA DOS ATIVOS</span>`
+                                : (planoAtual ? `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', false)" title="Marcar este plano como fora de uso" aria-label="Marcar como fora de uso" style="background:#22c55e;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">EM USO</button>` : `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', true)" title="Marcar este plano como em uso" aria-label="Marcar como em uso" style="background:#64748b;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">Marcar em uso</button>`)}
                             
                             ${this.renderTituloPeriodoPlano(plano)}
                         </div>
@@ -759,8 +762,10 @@ export class PlanoAlimentarNutricionista {
                                 </span>
                             ` : ''}
                             <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
-                            <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
-                            <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
+                            ${organizationMode ? '' : `
+                                <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#e2e8f0;color:#334155;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Plano</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalEditarPeriodo('${plano.id}')" style="height:34px;padding:0 11px;background:#eef2ff;color:#312e81;border:1px solid #c7d2fe;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Editar Período</button>
+                            `}
                         </div>
                     </div>
                 </div>
@@ -769,48 +774,14 @@ export class PlanoAlimentarNutricionista {
     }
 
     renderOrganizationPlan() {
-        const aggregate = this.planosList[0];
-        const activeCount = this.pacientesList.length;
-        const includedCount = aggregate?.includedPatientCount || 0;
-        if (!aggregate) {
-            return `<div class="empty-state" style="padding:24px;background:white;border-radius:12px;">
-                Nenhum paciente ativo possui um plano marcado como atual. Os planos individuais foram preservados.
+        if (!this.planosList.length) {
+            return `<div class="empty-state" style="text-align:center;padding:60px;background:white;border-radius:1rem;">
+                <span style="font-size:48px;opacity:.5;">📋</span>
+                <h3 style="margin-top:16px;">Nenhum plano atual para somar</h3>
+                <p style="color:#64748b;">Somente os planos atuais dos logins ativos entram na visão institucional.</p>
             </div>`;
         }
-
-        const refeicoes = this.getRefeicoesPlano();
-        const allItems = refeicoes.flatMap((refeicao) =>
-            (aggregate.mealRecords[refeicao.id] || []).flatMap((registro) => registro.items)
-        );
-        const total = this.calcularTotaisItensPlanoSalvo(allItems);
-        const mealSections = refeicoes.map((refeicao) => {
-            const registros = aggregate.mealRecords[refeicao.id] || [];
-            const itens = registros.flatMap((registro) => registro.items);
-            const resumo = this.calcularTotaisItensPlanoSalvo(itens);
-            return `<section style="background:#fff;border:1px solid #dbe3ef;border-radius:10px;padding:12px;margin-top:10px;">
-                <h4 style="margin:0 0 6px;color:#1a237e;">${this.escapeHtml(refeicao.titulo)}</h4>
-                <p style="margin:0 0 8px;color:#475569;font-size:13px;">${this.formatarNumero(resumo.kcal, 0)} kcal · ${this.formatarNumero(resumo.proteinas)} g proteínas · ${this.formatarNumero(resumo.carboidratos)} g carboidratos · ${this.formatarNumero(resumo.gorduras)} g gorduras</p>
-                ${registros.map((registro) => `<div style="padding:8px 0;border-top:1px solid #edf2f7;">
-                    <strong style="font-size:12px;color:#334155;">${this.escapeHtml(registro.patientName)}</strong>
-                    ${registro.items.length
-                        ? `<ul style="margin:4px 0 0;padding-left:18px;color:#475569;font-size:12px;">${registro.items.map((item) => `<li>${this.escapeHtml(item.texto || '')}</li>`).join('')}</ul>`
-                        : `<p style="margin:4px 0 0;color:#64748b;font-size:12px;white-space:pre-wrap;">${this.escapeHtml(registro.legacyText || 'Sem itens registrados')}</p>`}
-                </div>`).join('') || '<p style="margin:0;color:#64748b;font-size:12px;">Nenhum item nesta refeição.</p>'}
-            </section>`;
-        }).join('');
-
-        return `<div style="max-height:calc(100vh - 230px);overflow:auto;padding:14px;background:#f8fafc;border:1px solid #dbe3ef;border-radius:12px;">
-            <div style="padding:12px;background:#eef2ff;border-radius:10px;color:#312e81;">
-                <strong>${this.escapeHtml(this.getOrganizationPatient().nome)}</strong>
-                <div style="margin-top:5px;font-size:13px;">${includedCount} login(s) ativo(s) com ${aggregate.currentPlanCount} plano(s) atual(is) somado(s). Valores nutricionais são a soma dos planos individuais atuais.</div>
-                ${includedCount < activeCount ? `<div style="margin-top:4px;font-size:12px;">${activeCount - includedCount} login(s) ativo(s) sem plano atual não entram na soma.</div>` : ''}
-            </div>
-            <div style="margin-top:10px;padding:12px;background:#fff;border:1px solid #dbe3ef;border-radius:10px;">
-                <strong style="display:block;margin-bottom:8px;color:#1a237e;">Soma nutricional geral dos planos atuais</strong>
-                ${this.renderDetalhesNutricionaisResumo('Organização', total)}
-            </div>
-            ${mealSections}
-        </div>`;
+        return this.renderPlanosList();
     }
 
     renderRefeicaoCard(titulo, conteudo, modo = 'modal') {
@@ -973,6 +944,7 @@ export class PlanoAlimentarNutricionista {
         const itemTextMaxHeight = emModal ? '36px' : '26px';
         const optionWidth = emModal ? '42px' : '34px';
         const buttonSize = emModal ? '32px' : '24px';
+        const organizationMode = this.isOrganizationPatientSelected();
         const dragAttrs = emEdicao
             ? `draggable="true" ondragstart="event.dataTransfer.setData('text/plain', '${planoId}|${mealId}|${item.id}')" ondragover="event.preventDefault()" ondrop="window.planoAlimentarInstance.moverItemPlanoVisualizado(event, '${planoId}', '${mealId}', '${item.id}')"`
             : '';
@@ -982,7 +954,9 @@ export class PlanoAlimentarNutricionista {
                     <div title="${this.escapeHtml(opcaoVisivel.texto)}" style="min-width: 0; color: #334155; font-size: ${itemFont}; line-height: ${itemLineHeight}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                         ${this.escapeHtml(opcaoVisivel.texto)}
                     </div>
-                    <button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.alternarOpcaoPlanoSalvo('${planoId}', '${mealId}', '${item.id}')" aria-label="Alternar opção" title="${opcoes.length > 1 ? `Ver opção ${proximaOpcaoIndex + 1} de ${opcoes.length}` : 'Opção única'}" style="width: ${optionWidth}; min-width: ${optionWidth}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #fef3c7; color: #92400e; cursor: ${opcoes.length > 1 ? 'pointer' : 'default'}; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800;">${opcaoVisivelIndex + 1}/${opcoes.length}</button>
+                    ${organizationMode
+                        ? `<span aria-label="Opção agregada" title="Quantidade somada dos planos atuais" style="width:${optionWidth};min-width:${optionWidth};height:${buttonSize};border-radius:6px;background:#eef2ff;color:#3730a3;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">Σ</span>`
+                        : `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.alternarOpcaoPlanoSalvo('${planoId}', '${mealId}', '${item.id}')" aria-label="Alternar opção" title="${opcoes.length > 1 ? `Ver opção ${proximaOpcaoIndex + 1} de ${opcoes.length}` : 'Opção única'}" style="width: ${optionWidth}; min-width: ${optionWidth}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #fef3c7; color: #92400e; cursor: ${opcoes.length > 1 ? 'pointer' : 'default'}; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800;">${opcaoVisivelIndex + 1}/${opcoes.length}</button>`}
                     <button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.abrirDetalheOpcaoPlanoSalvo('${planoId}', '${mealId}', '${item.id}')" aria-label="Ver detalhes de todas as opções" title="Ver detalhes de todas as opções" style="width: ${buttonSize}; min-width: ${buttonSize}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #e0f2fe; color: #0369a1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">&#128065;</button>
                     ${emEdicao ? `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.prepararAdicionarOpcaoPlanoVisualizado('${planoId}', '${mealId}', '${item.id}')" aria-label="Adicionar opção" title="Adicionar opção neste alimento" style="width: ${buttonSize}; min-width: ${buttonSize}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #dcfce7; color: #166534; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-weight: 800;">+</button>` : ''}
                     ${emEdicao ? `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.excluirOpcaoOuItemPlanoVisualizado('${planoId}', '${mealId}', '${item.id}')" aria-label="Remover" title="Remover opção atual" style="width: ${buttonSize}; min-width: ${buttonSize}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #fee2e2; color: #b91c1c; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">X</button>` : ''}
@@ -1059,6 +1033,9 @@ export class PlanoAlimentarNutricionista {
     }
 
     renderAcoesPlanoVisualizacao(planoId) {
+        if (this.isOrganizationPatientSelected()) {
+            return '<span style="font-size:12px;color:#dbeafe;font-weight:700;">Visão institucional · somente leitura</span>';
+        }
         return `
             <div style="position: relative;">
                 <button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.toggleMenuAcoesPlano()" title="Menu do plano" aria-label="Menu do plano" style="height: 34px; padding: 0 12px; background: rgba(255,255,255,0.18); color: white; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 18px;">☰</button>
@@ -2555,6 +2532,10 @@ export class PlanoAlimentarNutricionista {
                         ? this.getOrganizationPatient()
                         : this.pacientesList.find(p => p.login === login);
                     if (!this.selectedPaciente) return;
+                    if (this.isOrganizationPatientSelected()) {
+                        this.visualizacaoPlanoEditando = false;
+                        this.planoEditando = null;
+                    }
                     localStorage.setItem('activeModule', 'plano_alimentar');
                     localStorage.setItem('planoAlimentarSelectedPacienteLogin', login);
                     this.planoExpandido = null;
@@ -3597,6 +3578,86 @@ export class PlanoAlimentarNutricionista {
         if (renderizar) this.renderizarRefeicoesPlano();
     }
 
+    agregarItensPlanoInstitucional(planEntries, mealId) {
+        const grouped = new Map();
+        const nutrientKeys = ['kcal', 'carboidratos', 'proteinas', 'gorduras', 'gordurasSaturadas', 'gordurasTrans', 'fibras', 'sodio'];
+        for (const { plan } of planEntries) {
+            const sourceItems = Array.isArray(plan.itens_plano?.[mealId])
+                ? plan.itens_plano[mealId]
+                : String(plan[mealId] || '').split('\n').filter(Boolean).map((texto) => this.criarItemPlanoDeLinha(texto));
+            for (const sourceItem of sourceItems) {
+                const item = this.normalizarItemPlano(sourceItem);
+                const option = this.obterOpcaoVisivelItemPlanoSalvo(item);
+                const details = option?.detalhes || item.detalhes || {};
+                const text = String(option?.texto || item.texto || '').trim();
+                const textParts = text.split(/\s+-\s+/, 2);
+                const name = String(details.nome || textParts[0] || '').trim();
+                if (!name) continue;
+
+                const quantityText = String(details.quantidadeTexto || textParts[1] || '').trim();
+                const quantityMatch = quantityText.match(/^([\d.,]+)/);
+                const quantity = quantityMatch ? Number(quantityMatch[1].replace(',', '.')) : null;
+                const parentheticalGrams = quantityText.match(/\(([\d.,]+)\s*g\)/i);
+                const parsedGrams = parentheticalGrams ? Number(parentheticalGrams[1].replace(',', '.')) : null;
+                const unit = String(details.unidade || quantityText.replace(/^[\d.,]+\s*/, '').replace(/\s*\([^)]+\)\s*$/, '')).trim();
+                const normalizedUnit = this.normalizarUnidadeMedida(unit);
+                let grams = Number(details.gramas);
+                if (!Number.isFinite(grams) || grams <= 0) {
+                    grams = parsedGrams ?? (this.unidadeIndicaGramatura(unit) && quantity !== null
+                        ? this.calcularGramasPorQuantidade({ unidadePadrao: unit }, quantity)
+                        : 0);
+                }
+                const key = this.normalizarBusca(name);
+                if (!grouped.has(key)) {
+                    grouped.set(key, {
+                        name,
+                        units: new Map(),
+                        grams: 0,
+                        nutrients: Object.fromEntries(nutrientKeys.map((nutrient) => [nutrient, 0]))
+                    });
+                }
+                const aggregate = grouped.get(key);
+                if (normalizedUnit) {
+                    const currentUnit = aggregate.units.get(normalizedUnit) || { label: unit, quantity: 0 };
+                    currentUnit.quantity += Number.isFinite(quantity) ? quantity : 0;
+                    aggregate.units.set(normalizedUnit, currentUnit);
+                }
+                aggregate.grams += grams;
+                for (const nutrient of nutrientKeys) {
+                    const value = Number(details[nutrient]);
+                    if (Number.isFinite(value)) aggregate.nutrients[nutrient] += value;
+                }
+            }
+        }
+
+        return [...grouped.values()].map((aggregate) => {
+            const sameUnit = aggregate.units.size === 1 ? [...aggregate.units.values()][0] : null;
+            let quantityText;
+            if (sameUnit && this.unidadeIndicaGramatura(sameUnit.label)) {
+                quantityText = `${this.formatarNumero(aggregate.grams, 1)} ${sameUnit.label}`;
+            } else if (sameUnit) {
+                quantityText = `${this.formatarNumero(sameUnit.quantity)} ${sameUnit.label}`;
+                if (aggregate.grams > 0) quantityText += ` (${this.formatarNumero(aggregate.grams, 0)} g)`;
+            } else if (aggregate.grams > 0) {
+                quantityText = `${this.formatarNumero(aggregate.grams, 1)} Grama`;
+            } else {
+                quantityText = 'Quantidade não informada';
+            }
+
+            const details = {
+                nome: aggregate.name,
+                unidade: sameUnit?.label || 'Grama',
+                quantidadeTexto: quantityText,
+                gramas: aggregate.grams,
+                ...aggregate.nutrients
+            };
+            const text = `${aggregate.name} - ${quantityText}`;
+            const id = this.gerarIdItemPlano();
+            const option = { id: this.gerarIdItemPlano(), texto: text, detalhes: details };
+            return { id, texto: text, detalhes: details, opcoes: [option], opcaoVisivelIndex: 0, detalhesAberto: false };
+        });
+    }
+
     async loadPlanos() {
         if (!this.selectedPaciente) return;
         
@@ -3624,28 +3685,34 @@ export class PlanoAlimentarNutricionista {
                         .map((plan) => ({ patient, plan }));
                 }));
 
-                const mealRecords = Object.fromEntries(this.getRefeicoesPlano().map((meal) => [meal.id, []]));
-                for (const { patient, plan } of currentPlans.flat()) {
-                    for (const meal of this.getRefeicoesPlano()) {
-                        const items = Array.isArray(plan.itens_plano?.[meal.id])
-                            ? plan.itens_plano[meal.id].map((item) => this.normalizarItemPlano(item))
-                            : [];
-                        mealRecords[meal.id].push({
-                            patientName: `${patient.nome} (${patient.login})`,
-                            items,
-                            legacyText: String(plan[meal.id] || '')
-                        });
-                    }
-                }
                 const currentPatientPlans = currentPlans.flat();
-                this.planosList = currentPatientPlans.length
-                    ? [{
+                if (currentPatientPlans.length) {
+                    const mealPlan = {
                         id: ORGANIZATION_PLAN_LOGIN,
+                        atual: true,
+                        data_criacao: new Date().toISOString(),
+                        titulo_exibicao: [...new Set(currentPatientPlans.map(({ plan }) => String(plan.titulo_exibicao || '').trim()).filter(Boolean))].length === 1
+                            ? String(currentPatientPlans.find(({ plan }) => String(plan.titulo_exibicao || '').trim())?.plan.titulo_exibicao || '')
+                            : 'Cardápio geral da instituição',
                         includedPatientCount: new Set(currentPatientPlans.map(({ patient }) => patient.login)).size,
                         currentPlanCount: currentPatientPlans.length,
-                        mealRecords
-                    }]
-                    : [];
+                        includedLogins: [...new Set(currentPatientPlans.map(({ patient }) => patient.login))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+                        meta_calorica: currentPatientPlans.reduce((total, { plan }) => total + (Number(plan.meta_calorica) || 0), 0),
+                        periodo_datas: [...new Set(currentPatientPlans.flatMap(({ plan }) => Array.isArray(plan.periodo_datas) ? plan.periodo_datas : []))].sort(),
+                        itens_plano: {},
+                        observacoes_refeicoes: {}
+                    };
+                    for (const meal of this.getRefeicoesPlano()) {
+                        mealPlan.itens_plano[meal.id] = this.agregarItensPlanoInstitucional(currentPatientPlans, meal.id);
+                        mealPlan[meal.id] = mealPlan.itens_plano[meal.id].map((item) => item.texto).join('\n');
+                        mealPlan.observacoes_refeicoes[meal.id] = [...new Set(currentPatientPlans
+                            .map(({ plan }) => String(plan.observacoes_refeicoes?.[meal.id] || '').trim())
+                            .filter(Boolean))].join('\n');
+                    }
+                    this.planosList = [mealPlan];
+                } else {
+                    this.planosList = [];
+                }
                 return;
             }
 
@@ -3724,6 +3791,8 @@ export class PlanoAlimentarNutricionista {
     abrirModalVisualizarPlano(planoId) {
         const plano = this.planosList.find((registro) => registro.id === planoId);
         if (!plano) return;
+
+        if (this.isOrganizationPatientSelected()) this.visualizacaoPlanoEditando = false;
 
         this.planoExpandido = planoId;
         const modal = document.getElementById('modalVisualizarPlano');
@@ -4872,7 +4941,10 @@ export class PlanoAlimentarNutricionista {
 
     renderTituloPeriodoPlano(plano) {
         const titulo = String(plano?.titulo_exibicao || '').trim() || 'Plano alimentar';
-        return `<details onclick="event.stopPropagation()" style="min-width:0;color:#1a237e;"><summary style="cursor:pointer;font-size:16px;font-weight:700;">${this.escapeHtml(titulo)}</summary><div style="margin-top:5px;padding:7px 9px;border-radius:7px;background:#eef2ff;color:#312e81;font-size:12px;"><strong>Período de utilização:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}<br><span style="color:#64748b;">Documento de ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</span></div></details>`;
+        const participatingLogins = this.isOrganizationPatientSelected() && Array.isArray(plano?.includedLogins)
+            ? `<br><strong>Logins que compõem este cardápio:</strong><br><span style="color:#475569;overflow-wrap:anywhere;">${this.escapeHtml(plano.includedLogins.join(', '))}</span>`
+            : '';
+        return `<details onclick="event.stopPropagation()" style="min-width:0;color:#1a237e;"><summary style="cursor:pointer;font-size:16px;font-weight:700;">${this.escapeHtml(titulo)}</summary><div style="margin-top:5px;padding:7px 9px;border-radius:7px;background:#eef2ff;color:#312e81;font-size:12px;"><strong>Período de utilização:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}<br><span style="color:#64748b;">Documento de ${this.escapeHtml(this.formatarDataCriacaoPlano(plano))}</span>${participatingLogins}</div></details>`;
     }
 
     formatarDataCriacaoPlano(plano) {
