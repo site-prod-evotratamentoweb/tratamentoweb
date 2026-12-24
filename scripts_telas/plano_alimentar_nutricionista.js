@@ -262,7 +262,7 @@ export class PlanoAlimentarNutricionista {
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
                                 <h3 style="color:#1a237e;margin:0;font-size:20px;line-height:1.2;">📋 Plano alimentar geral da organização</h3>
                             </div>
-                            <div id="planosContainer">${this.renderOrganizationPlan()}</div>
+                            <div id="planosContainer" style="max-height:calc(100vh - 240px);overflow-y:auto;overscroll-behavior:contain;padding:0 6px 10px 0;">${this.renderOrganizationPlan()}</div>
                         </div>
                     ` : `
                         <!-- Lista de Planos -->
@@ -274,7 +274,7 @@ export class PlanoAlimentarNutricionista {
                                 </h3>
                             </div>
                             
-                            <div id="planosContainer">
+                            <div id="planosContainer" style="max-height:calc(100vh - 240px);overflow-y:auto;overscroll-behavior:contain;padding:0 6px 10px 0;">
                                 ${this.renderPlanosList()}
                             </div>
                         </div>
@@ -730,14 +730,11 @@ export class PlanoAlimentarNutricionista {
             `;
         }
 
-        // Ordena por data (mais recente primeiro)
+        // Ordena por título, com números em ordem natural (C1, C2, ... C10).
         const planosOrdenados = [...this.planosList].sort((a, b) => {
-            if (this.isPlanoAtual(a) !== this.isPlanoAtual(b)) {
-                return this.isPlanoAtual(a) ? -1 : 1;
-            }
-            const dataA = this.extrairData(a.id);
-            const dataB = this.extrairData(b.id);
-            return dataB - dataA;
+            const tituloA = String(a.titulo_exibicao || 'Plano alimentar');
+            const tituloB = String(b.titulo_exibicao || 'Plano alimentar');
+            return tituloA.localeCompare(tituloB, 'pt-BR', { numeric: true, sensitivity: 'base' });
         });
 
         return planosOrdenados.map((plano, index) => {
@@ -794,7 +791,39 @@ export class PlanoAlimentarNutricionista {
                 <p style="color:#64748b;">Somente os planos atuais dos logins ativos entram na visão institucional.</p>
             </div>`;
         }
-        return `${normativeNote}${this.renderPlanosList()}`;
+        return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('semanal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#0f766e;color:white;font-weight:700;cursor:pointer;">Cardápio Semanal</button><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal</button><small style="align-self:center;color:#64748b;">Visualização e impressão institucional</small></div>${this.renderPlanosList()}`;
+    }
+
+    abrirCalendarioOrganizacao(tipo = 'mensal') {
+        if (!this.isOrganizationPatientSelected()) return;
+        const menus = this.planosList.map((plano) => {
+            const normalizedTitle = this.normalizarBusca(plano.titulo_exibicao || '');
+            const match = normalizedTitle.match(/(?:^|[^a-z0-9])c\s*0?(10|[1-9])(?=$|[^0-9])/);
+            if (!match) return null;
+            return {
+                cycle: Number(match[1]),
+                title: this.escapeHtml(plano.titulo_exibicao || `Cardápio C${match[1]}`),
+                meals: this.montarRefeicoesPdfPlano(plano).map((meal) => ({
+                    title: this.escapeHtml(meal.titulo),
+                    lines: meal.linhas.map((line) => this.escapeHtml(line))
+                }))
+            };
+        }).filter(Boolean);
+        const menusJson = JSON.stringify(menus).replace(/</g, '\\u003c');
+        const now = new Date();
+        const localDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+        const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const weekly = tipo === 'semanal';
+        const organization = this.escapeHtml(this.organizationConfig?.nome_org || this.userInfo.organization || 'Organização');
+        const windowRef = window.open('', '_blank');
+        if (!windowRef) return alert('Permita pop-ups para abrir o cardápio institucional.');
+        windowRef.document.open();
+        windowRef.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cardápio ${weekly ? 'Semanal' : 'Mensal'} · ${organization}</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}.page{max-width:1400px;margin:auto;background:white;padding:14px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1a237e;padding-bottom:8px}.top h1{margin:0;color:#1a237e;font-size:20px}.controls{display:flex;align-items:center;gap:8px;margin:12px 0}.controls label{display:flex;align-items:center;gap:6px;font-weight:700;color:#334155}.controls input{padding:6px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}.controls button{padding:8px 12px;border:0;border-radius:6px;background:#1a237e;color:white;font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.dow{padding:5px;text-align:center;background:#eef2ff;color:#1a237e;font-weight:700}.day{min-height:98px;border:1px solid #cbd5e1;padding:5px;overflow:hidden}.day h2{display:flex;justify-content:space-between;gap:4px;margin:0 0 4px;color:#1a237e;font-size:12px}.cycle{font-size:9px;color:#64748b}.meal{margin:3px 0;font-size:9px;line-height:1.2}.meal strong{display:block;color:#334155}.meal div{white-space:pre-wrap}.empty{color:#94a3b8;font-style:italic;font-size:9px}.weekly-table{width:100%;border-collapse:collapse}.weekly-table th,.weekly-table td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}.weekly-table th{background:#eef2ff;color:#1a237e}.weekly-table .meal{font-size:9px}.weekly-table .meal strong{display:inline;margin-right:4px}.actions{margin-left:auto}.empty-note{padding:12px;border:1px solid #fecaca;background:#fff1f2;border-radius:8px;color:#9f1239}@media screen{body{padding:12px}.page{box-shadow:0 3px 20px #0002}}@media print{body{background:white}.page{padding:0}.controls{display:none}.day{min-height:95px}.grid{gap:3px}}</style></head><body><main class="page"><header class="top"><h1>Cardápio ${weekly ? 'Semanal' : 'Mensal'}</h1><strong>${organization}</strong></header><div class="controls">${weekly ? `<label>Semana de <input id="weekStart" type="date" value="${localDate(monday)}"></label>` : `<label>Mês <input id="monthChoice" type="month" value="${defaultMonth}"></label>`}<button id="printCalendar" class="actions" type="button">Imprimir / PDF</button></div><h2 id="rangeTitle" style="margin:0 0 8px;color:#334155;font-size:14px;"></h2><div id="calendar"></div></main><script>
+const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]));const mode=${JSON.stringify(weekly ? 'semanal' : 'mensal')};const calendar=document.getElementById('calendar');const rangeTitle=document.getElementById('rangeTitle');const pad=n=>String(n).padStart(2,'0');const cycleFor=date=>((date.getDate()-1)%10)+1;const dateLabel=date=>date.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});const mealHtml=(menu,cycle)=>menu?menu.meals.filter(meal=>meal.lines.length).map(meal=>'<div class="meal"><strong>'+meal.title+'</strong><div>'+meal.lines.join('<br>')+'</div></div>').join('')||'<span class="empty">Sem alimentos</span>':'<span class="empty">Cardápio C'+cycle+' não cadastrado</span>';function render(){if(mode==='semanal'){const chosen=new Date(document.getElementById('weekStart').value+'T12:00:00');if(Number.isNaN(chosen.getTime()))return;const start=new Date(chosen.getFullYear(),chosen.getMonth(),chosen.getDate());start.setDate(start.getDate()-((start.getDay()+6)%7));const days=Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const cycle=cycleFor(d);const menu=byCycle.get(cycle);return {d,cycle,menu}});const end=new Date(days[6].d);rangeTitle.textContent='Semana de '+days[0].d.toLocaleDateString('pt-BR')+' a '+end.toLocaleDateString('pt-BR');calendar.innerHTML='<table class="weekly-table"><thead><tr><th>Dia / Cardápio</th><th>Refeições</th></tr></thead><tbody>'+days.map(({d,cycle,menu})=>'<tr><th>'+dateLabel(d)+'<br><span class="cycle">C'+cycle+(menu?' · '+menu.title:' · não cadastrado')+'</span></th><td>'+mealHtml(menu,cycle)+'</td></tr>').join('')+'</tbody></table>';return}const value=document.getElementById('monthChoice').value;const [year,month]=value.split('-').map(Number);if(!year||!month)return;const first=new Date(year,month-1,1);const count=new Date(year,month,0).getDate();rangeTitle.textContent=first.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});const offset=(first.getDay()+6)%7;const cells=Array(offset).fill('<div class="day"></div>');for(let day=1;day<=count;day++){const d=new Date(year,month-1,day);const cycle=cycleFor(d);const menu=byCycle.get(cycle);cells.push('<section class="day"><h2><span>'+pad(day)+'</span><span class="cycle">C'+cycle+'</span></h2>'+mealHtml(menu,cycle)+'</section>')}while(cells.length%7)cells.push('<div class="day"></div>');calendar.innerHTML='<div class="grid">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(day=>'<div class="dow">'+day+'</div>').join('')+cells.join('')+'</div>'}document.getElementById('printCalendar').addEventListener('click',()=>window.print());document.getElementById('weekStart')?.addEventListener('change',render);document.getElementById('monthChoice')?.addEventListener('change',render);render();
+<\/script></body></html>`);
+        windowRef.document.close();
     }
 
     imprimirMapaDerivacoesPlano(planoId) {
