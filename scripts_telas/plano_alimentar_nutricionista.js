@@ -740,6 +740,7 @@ export class PlanoAlimentarNutricionista {
         return planosOrdenados.map((plano, index) => {
             const planoAtual = this.isPlanoAtual(plano, planosOrdenados, index);
             const organizationMode = this.isOrganizationPatientSelected();
+            const isDistributionCycle = organizationMode && /(?:^|[^a-z0-9])c\s*0?(10|[1-9])(?=$|[^0-9])/.test(this.normalizarBusca(plano.titulo_exibicao || ''));
             
             return `
                 <div class="plano-card" style="
@@ -767,12 +768,14 @@ export class PlanoAlimentarNutricionista {
                             ` : ''}
                             ${organizationMode ? `
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'simplificado')" title="Exibir o cardápio simplificado da instituição" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Exibir Plano Simplificado</button>
-                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'tecnico')" title="Exibir o plano técnico agregado da instituição" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Exibir Plano Técnico</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'tecnico')" title="Exibir o plano técnico agregado da instituição" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Plano Técnico</button>
+                                ${isDistributionCycle ? `<button type="button" onclick="window.planoAlimentarInstance.abrirPlanoDistribuicao('${plano.id}')" title="Preencher os pratos e as quantidades de cada refei\u00e7\u00e3o" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Plano de Distribui\u00e7\u00e3o</button>` : ''}
+
                                 <button type="button" onclick="window.planoAlimentarInstance.imprimirMapaDerivacoesPlano('${plano.id}')" title="Abrir o mapa com derivações registradas nos planos individuais" style="height:34px;padding:0 11px;background:#b45309;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Mapa de Derivações</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.imprimirMapaDietasEspeciaisPlano('${plano.id}')" title="Abrir a rastreabilidade das dietas especiais dos pacientes ativos" style="height:34px;padding:0 11px;background:#7c3aed;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Mapa de Dietas Especiais</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaPlano('${plano.id}')" title="Preencher ficha t?cnica com ingredientes crus, rendimento e preparo" style="height:34px;padding:0 11px;background:#475569;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Ficha T?cnica</button>
                             ` : `
-                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Exibir plano" aria-label="Exibir plano" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Exibir Plano</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Plano Técnico" aria-label="Plano Técnico" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Plano T\u00e9cnico</button>
                             `}
                         </div>
                     </div>
@@ -917,6 +920,61 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         janela.document.open();
         janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Técnica · ${title}</title><style>@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172554;margin:16px}.top{display:flex;justify-content:space-between;border-bottom:2px solid #1a237e;padding-bottom:8px}.top h1{font-size:20px;margin:0;color:#1a237e}.note{padding:9px;margin:9px 0;background:#ecfdf5;border-left:4px solid #0f766e;font-size:10px;line-height:1.4}.block{margin:9px 0;break-inside:avoid}.block h2{font-size:14px;margin:0 0 5px;color:#1a237e}.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:5px 0}label{display:grid;gap:3px;font-weight:700;font-size:10px}input,textarea{font:inherit;width:100%;min-height:23px;padding:4px;border:1px solid #94a3b8;border-radius:3px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #94a3b8;padding:4px;text-align:left;vertical-align:top}th{background:#eef2ff}.special-row td{background:#fff1f2}.subtotal th{background:#dbeafe}.grand-total th{background:#c7d2fe}.block small{display:block;margin-top:4px;color:#475569;font-size:9px}.footer{margin-top:16px;font-size:10px;color:#475569}.actions{position:fixed;right:12px;top:12px}.actions button{padding:9px 14px;border:0;border-radius:6px;background:#1a237e;color:#fff;font-weight:700;cursor:pointer}@media print{body{margin:0}.actions{display:none}input,textarea{border:0;border-bottom:1px solid #cbd5e1;border-radius:0;padding:2px}}</style></head><body><header class="top"><h1>Ficha Técnica do Cardápio · ${title}</h1><strong>${institution}</strong></header><p class="note">Uma ficha técnica consolidada para este cardápio. Ingredientes, quantidades e composição nutricional vêm dos registros do plano; rendimento, peso pronto, indicadores culinários, custos e modo de preparo devem ser preenchidos e validados pela nutricionista.</p><section class="block"><h2>Identificação</h2><div class="fields"><label>Cardápio<input value="${title}"></label><label>Data / versão<input></label><label>Nº de comensais<input></label><label>Responsável / CRN<input></label></div></section><section class="block"><h2>Indicadores Culinários</h2><div class="fields"><label>Rendimento pronto total (g)<input></label><label>Peso da porção (g)<input></label><label>Nº de porções<input></label><label>Fator de correção (FC)<input></label><label>Índice de cocção (IC)<input></label><label>Tempo total de preparo<input></label></div></section><section class="block"><h2>Custos</h2><div class="fields"><label>Custo total do cardápio (R$)<input></label><label>Custo por porção (R$)<input></label><label>Data de referência dos preços<input type="date"></label></div></section><section class="block"><h2>Ingredientes e medidas</h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Quantidade cadastrada</th><th>Peso cadastrado</th><th>Peso bruto (preencher)</th><th>Custo (R$) (preencher)</th></tr></thead><tbody>${ingredientRows}</tbody></table></section><section class="block"><h2>Operação</h2><label>Modo de preparo, equipamentos e observações por refeição<textarea rows="5"></textarea></label></section><section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="8">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${this.formatarNumero(total.fibras, 1)}</th><th>${this.formatarNumero(total.sodio, 1)}</th></tr></tbody></table></section><p class="footer">Nutricionista responsável pela elaboração: ____________________________________ &nbsp; CRN: __________________ &nbsp; Data: ____/____/______</p><div class="actions"><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));<\/script></body></html>`);
         janela.document.close();
+    }
+
+    abrirPlanoDistribuicao(planoId) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano || !this.isOrganizationPatientSelected()) return;
+        const cycle = this.normalizarBusca(plano.titulo_exibicao || '').match(/(?:^|[^a-z0-9])c\s*0?(10|[1-9])(?=$|[^0-9])/);
+        if (!cycle) return;
+        const windowRef = window.open('', '_blank');
+        if (!windowRef) return alert('Permita pop-ups para abrir o Plano de Distribui\u00e7\u00e3o.');
+        const mealsJson = JSON.stringify(this.getRefeicoesPlano().map((meal) => ({
+            id: meal.id,
+            title: meal.titulo,
+            value: String(plano.plano_distribuicao?.[meal.id] || '')
+        }))).replace(/</g, '\\u003c');
+        const planIdJson = JSON.stringify(plano.id).replace(/</g, '\\u003c');
+        const logo = window.location.origin + '/imagens/logo.png';
+        const institution = this.escapeHtml(this.getOrganizationPatient().nome);
+        const title = this.escapeHtml(plano.titulo_exibicao || 'Card&aacute;pio C' + cycle[1]);
+        const period = this.escapeHtml(this.formatarPeriodoUtilizacao(plano));
+        windowRef.document.open();
+        windowRef.document.write(
+            '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plano de Distribui&#231;&#227;o - ' + title + '</title>' +
+            '<style>@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172554;margin:0;background:#fff}.page{width:100%}.top{height:14mm;display:flex;align-items:center;justify-content:space-between;gap:8mm;padding:0 2mm 2mm;border-bottom:2px solid #1a237e}.brand{height:11mm;width:34mm;object-fit:contain;object-position:left center}.heading{flex:1;min-width:0}.heading h1{font-size:17pt;line-height:1.1;margin:0;color:#1a237e}.heading p{font-size:8pt;margin:2px 0 0;color:#64748b}.organization{font-size:10pt;font-weight:700;text-align:right;color:#1a237e}.meals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2.5mm;height:calc(198mm - 14mm - 18mm - 5mm);margin-top:3mm}.meal{min-height:0;border:1px solid #dbe3ef;border-radius:2.5mm;overflow:hidden;display:flex;flex-direction:column}.meal h2{margin:0;padding:2mm 2.5mm;background:#f1f5f9;color:#1a237e;font-size:10pt;line-height:1.1}.meal textarea{display:block;flex:1;width:100%;min-height:0;resize:none;border:0;padding:3mm;font:11pt/1.45 Arial,sans-serif;color:#172554;background:#fff}.toolbar{display:flex;justify-content:flex-end;gap:8px;margin:10px 0}.toolbar button{padding:9px 14px;border:0;border-radius:6px;background:#1a237e;color:white;font-weight:700;cursor:pointer}.toolbar .save{background:#0f766e}@media screen{body{background:#e2e8f0;padding:12px}.page{max-width:1120px;margin:auto;background:white;padding:12px;box-shadow:0 3px 20px #0002}.meals{height:calc(min(198mm,calc(100vh - 120px)) - 37mm)}}@media print{.page{padding:0}.toolbar{display:none}.meal textarea{padding:3mm;border:0;overflow:hidden}.meals{margin-top:2mm}}</style></head><body><main class="page"><header class="top"><img class="brand" src="' + logo + '" alt="TratamentoWeb"><div class="heading"><h1>Plano de Distribui&#231;&#227;o - ' + title + '</h1><p>Per&iacute;odo: ' + period + '</p></div><div class="organization">' + institution + '</div></header>' +
+            '<div class="toolbar"><button type="button" id="saveDistribution" class="save">Salvar</button><button type="button" onclick="window.print()">Imprimir / PDF</button></div><section class="meals" id="distributionMeals"></section></main>' +
+            '<script>const meals=' + mealsJson + ';const planId=' + planIdJson + ';const area=document.getElementById("distributionMeals");for(const meal of meals){const article=document.createElement("article");article.className="meal";const heading=document.createElement("h2");heading.textContent=meal.title;const field=document.createElement("textarea");field.dataset.mealId=meal.id;field.setAttribute("aria-label","Distribui\\u00e7\\u00e3o de "+meal.title);field.placeholder="Ex.: 22 caf\\u00e9s com leite de 200 ml e 25 p\\u00e3es com ovo";field.value=meal.value;article.append(heading,field);area.append(article)}document.getElementById("saveDistribution").addEventListener("click",async()=>{const button=document.getElementById("saveDistribution");button.disabled=true;button.textContent="Salvando...";const data=Object.fromEntries(meals.map(meal=>[meal.id,area.querySelector("[data-meal-id=\\""+meal.id+"\\"]").value]));try{const saved=await window.opener?.planoAlimentarInstance?.salvarPlanoDistribuicao(planId,data);if(saved)window.close();else{button.disabled=false;button.textContent="Salvar"}}catch(error){button.disabled=false;button.textContent="Salvar";alert("N\\u00e3o foi poss\\u00edvel salvar o Plano de Distribui\\u00e7\\u00e3o.")}})</script></body></html>'
+        );
+        windowRef.document.close();
+    }
+
+    async salvarPlanoDistribuicao(planoId, distribuicao) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano || !this.isOrganizationPatientSelected()) return false;
+        const sources = Array.isArray(plano.distributionSources) ? plano.distributionSources : [];
+        if (!sources.length) {
+            alert('N\u00e3o foi poss\u00edvel localizar os card\u00e1pios de origem deste ciclo.');
+            return false;
+        }
+        const payloadDistribution = Object.fromEntries(this.getRefeicoesPlano().map((meal) => [
+            meal.id,
+            String(distribuicao?.[meal.id] || '').trim()
+        ]));
+        try {
+            await Promise.all(sources.map(({ login, planId: sourcePlanId }) => updateDoc(
+                doc(db, 'planos_alimentares', this.userInfo.login, login, sourcePlanId),
+                { plano_distribuicao: payloadDistribution, data_atualizacao_distribuicao: new Date().toISOString() }
+            )));
+            this.planosList = this.planosList.map((item) => item.id === planoId
+                ? { ...item, plano_distribuicao: payloadDistribution }
+                : item);
+            this.renderizarPlanosContainer();
+            return true;
+        } catch (error) {
+            alert('N\u00e3o foi poss\u00edvel salvar o Plano de Distribui\u00e7\u00e3o.');
+            return false;
+        }
     }
 
     abrirFichaTecnicaMensalOrganizacao() {
@@ -3965,6 +4023,8 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
                         atual: true,
                         data_criacao: new Date().toISOString(),
                         titulo_exibicao: title || 'Cardápio geral da instituição',
+                        plano_distribuicao: entries.map(({ plan }) => plan.plano_distribuicao).find((value) => value && typeof value === 'object') || {},
+                        distributionSources: entries.map(({ patient, plan }) => ({ login: patient.login, planId: plan.id })),
                         includedPatientCount: includedLogins.length,
                         currentPlanCount: entries.length,
                         includedLogins,
