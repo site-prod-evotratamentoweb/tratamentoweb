@@ -1111,7 +1111,7 @@ document.getElementById("saveDistribution").addEventListener("click",async()=>{
  }catch(error){
   button.disabled=false;
   button.textContent="Salvar distribui&ccedil;&atilde;o";
-  alert("Não foi possível salvar o Cardápio Mensal de Distribuição."+(error?.code?" ("+error.code+")":""));
+  alert("Não foi possível salvar o Cardápio Mensal de Distribuição."+(error?.code?" ("+error.code+")":"")+(error?.message?" "+error.message:""));
  }
 });
 render();
@@ -1126,7 +1126,7 @@ loadSavedMonth();
 
     async carregarDistribuicaoMensalOrganizacao(monthKey) {
         if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(monthKey)) return null;
-        const distributionRef = doc(db, 'planos_alimentares', this.userInfo.login);
+        const distributionRef = doc(db, 'planos_alimentares', String(this.userInfo.login || '').trim());
         const snapshot = await getDoc(distributionRef);
         return snapshot.exists() ? (snapshot.data()?.plano_mensal_distribuicao?.[monthKey] || null) : null;
     }
@@ -1134,13 +1134,22 @@ loadSavedMonth();
     async salvarDistribuicaoMensalOrganizacao(monthKey, dates) {
         if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(monthKey)) return false;
         try {
-            const distributionRef = doc(db, 'planos_alimentares', this.userInfo.login);
+            const login = String(this.userInfo.login || '').trim();
+            if (!login || login.includes('/')) throw new Error('Login da nutricionista inválido para salvar a distribuição.');
+            const distributionRef = doc(db, 'planos_alimentares', login);
             const snapshot = await getDoc(distributionRef);
-            const currentMonths = snapshot.exists() ? (snapshot.data()?.plano_mensal_distribuicao || {}) : {};
+            const storedMonths = snapshot.exists() ? snapshot.data()?.plano_mensal_distribuicao : null;
+            const currentMonths = storedMonths && typeof storedMonths === 'object' && !Array.isArray(storedMonths) ? storedMonths : {};
+            const allowedMeals = new Set(this.getRefeicoesPlano().map((meal) => meal.id));
+            const cleanDates = Object.fromEntries(Object.entries(dates || {})
+                .filter(([day]) => /^\d{1,2}$/.test(day))
+                .map(([day, mealValues]) => [day, Object.fromEntries(Object.entries(mealValues || {})
+                    .filter(([mealId]) => allowedMeals.has(mealId))
+                    .map(([mealId, value]) => [mealId, String(value ?? '')]))]));
             await setDoc(distributionRef, {
-                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: dates || {} },
+                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: cleanDates },
                 updatedAt: new Date().toISOString(),
-                updatedBy: this.userInfo.login
+                updatedBy: login
             }, { merge: true });
             return true;
         } catch (error) {
