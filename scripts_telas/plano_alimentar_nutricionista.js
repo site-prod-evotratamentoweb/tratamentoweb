@@ -1081,20 +1081,16 @@ function fitAllMealFields(){calendar.querySelectorAll(".day:not(.blank)").forEac
 window.addEventListener("resize",fitAllMealFields);
 window.addEventListener("beforeprint",fitAllMealFields);
 async function loadSavedMonth(){
- const button=document.getElementById("saveDistribution");
- button.disabled=true;
- button.textContent="Carregando...";
+ const monthKey=document.getElementById("monthChoice").value;
  try{
-  const saved=await window.opener?.planoAlimentarInstance?.carregarDistribuicaoMensalOrganizacao(document.getElementById("monthChoice").value);
-  if(saved){
-   calendar.querySelectorAll("textarea[data-day]").forEach(field=>{
-    const value=saved[field.dataset.day]?.[field.dataset.meal];
-    if(typeof value==="string")field.value=value;
-   });
-   fitAllMealFields();
-  }
+  const saved=await window.opener?.planoAlimentarInstance?.carregarDistribuicaoMensalOrganizacao(monthKey);
+  if(!saved||document.getElementById("monthChoice").value!==monthKey)return;
+  calendar.querySelectorAll("textarea[data-day]").forEach(field=>{
+   const value=saved[field.dataset.day]?.[field.dataset.meal];
+   if(typeof value==="string")field.value=value;
+  });
+  fitAllMealFields();
  }catch(error){console.error("Não foi possível carregar a distribuição mensal.",error)}
- finally{button.disabled=false;button.textContent="Salvar distribuição"}
 }
 document.getElementById("monthChoice").addEventListener("change",()=>{render();loadSavedMonth()});
 document.getElementById("printCalendar").addEventListener("click",()=>window.print());
@@ -1111,13 +1107,11 @@ document.getElementById("saveDistribution").addEventListener("click",async()=>{
  try{
   const saved=await window.opener?.planoAlimentarInstance?.salvarDistribuicaoMensalOrganizacao(document.getElementById("monthChoice").value,data);
   button.disabled=false;
-  if(!saved)throw new Error("O salvamento não foi confirmado.");
-  button.textContent="Distribuição salva";
+  button.textContent=saved?"Distribui&ccedil;&atilde;o salva":"Salvar distribui&ccedil;&atilde;o";
  }catch(error){
-  console.error("Não foi possível salvar a distribuição mensal.",error);
   button.disabled=false;
-  button.textContent="Salvar distribuição";
-  alert("Não foi possível salvar o Cardápio Mensal de Distribuição. Verifique a conexão e tente novamente."+(error?.code?"\\nCódigo: "+error.code:""));
+  button.textContent="Salvar distribui&ccedil;&atilde;o";
+  alert("Não foi possível salvar o Cardápio Mensal de Distribuição."+(error?.code?" ("+error.code+")":""));
  }
 });
 render();
@@ -1132,31 +1126,25 @@ loadSavedMonth();
 
     async carregarDistribuicaoMensalOrganizacao(monthKey) {
         if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(monthKey)) return null;
-        const distributionRef = doc(db, 'cardapios_distribuicao_institucional', this.userInfo.login);
+        const distributionRef = doc(db, 'planos_alimentares', this.userInfo.login);
         const snapshot = await getDoc(distributionRef);
-        return snapshot.exists() ? (snapshot.data()?.meses?.[monthKey] || null) : null;
+        return snapshot.exists() ? (snapshot.data()?.plano_mensal_distribuicao?.[monthKey] || null) : null;
     }
 
     async salvarDistribuicaoMensalOrganizacao(monthKey, dates) {
         if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(monthKey)) return false;
         try {
-            const distributionRef = doc(db, 'cardapios_distribuicao_institucional', this.userInfo.login);
+            const distributionRef = doc(db, 'planos_alimentares', this.userInfo.login);
             const snapshot = await getDoc(distributionRef);
-            const mesesAtuais = snapshot.exists() ? (snapshot.data()?.meses || {}) : {};
-            await setDoc(
-                distributionRef,
-                {
-                    tipo: 'cardapio_mensal_distribuicao_institucional',
-                    login_nutricionista: this.userInfo.login,
-                    meses: { ...mesesAtuais, [monthKey]: dates || {} },
-                    updatedAt: new Date().toISOString(),
-                    updatedBy: this.userInfo.login
-                },
-                { merge: true }
-            );
+            const currentMonths = snapshot.exists() ? (snapshot.data()?.plano_mensal_distribuicao || {}) : {};
+            await setDoc(distributionRef, {
+                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: dates || {} },
+                updatedAt: new Date().toISOString(),
+                updatedBy: this.userInfo.login
+            }, { merge: true });
             return true;
         } catch (error) {
-            console.error('Falha ao salvar Cardápio Mensal de Distribuição no Firestore.', error);
+            console.error('Falha ao salvar o Cardápio Mensal de Distribuição.', error);
             throw error;
         }
     }
