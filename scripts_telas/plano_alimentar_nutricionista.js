@@ -926,21 +926,133 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
             return match ? {
                 cycle: Number(match[1]),
                 distribution: plano.plano_distribuicao_mensal || {},
+                periodDates: plano.periodo_datas || [],
+                periodRanges: (plano.includedPatients || []).map((patient) => ({
+                    start: patient.periodo_inicio || '',
+                    end: patient.periodo_fim || ''
+                })).filter((range) => range.start || range.end),
                 sources: plano.distributionSources || []
             } : null;
         }).filter(Boolean);
         const cyclesJson = JSON.stringify(cycles).replace(/</g, '\\u003c');
         const mealsJson = JSON.stringify(this.getRefeicoesPlano().map((meal) => ({ id: meal.id, title: meal.titulo }))).replace(/</g, '\\u003c');
         const windowRef = window.open('', '_blank');
-        if (!windowRef) return alert('Permita pop-ups para abrir o Cardapio Mensal de Distribuicao.');
+        if (!windowRef) return alert('Permita pop-ups para abrir o Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o.');
         const logo = window.location.origin + '/imagens/logo.png';
         const institution = this.escapeHtml(this.getOrganizationPatient().nome);
+        const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o</title>
+<style>
+@page{size:A4 landscape;margin:6mm}
+*{box-sizing:border-box}
+body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#fff}
+.controls{display:flex;align-items:center;gap:8px;margin:10px 0}
+.controls label{display:flex;align-items:center;gap:6px;font-weight:700}
+.controls button{padding:8px 12px;border:0;border-radius:6px;color:#fff;background:#1a237e;font-weight:700;cursor:pointer}
+.controls .save{background:#0f766e}
+.controls input{padding:6px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}
+.distribution-page{height:190mm;padding:0;margin:0 0 4mm;break-after:page;page-break-after:always;display:flex;flex-direction:column}
+.distribution-page:last-child{break-after:auto;page-break-after:auto}
+.month-top{display:grid;grid-template-columns:18mm minmax(0,1fr) 52mm;gap:3mm;align-items:center;border-bottom:1.5px solid var(--week-color);padding:1mm 2mm 2mm;background:var(--week-tint)}
+.brand{width:16mm;height:11mm;object-fit:contain;object-position:left center}
+.month-heading h1{margin:0;color:var(--week-color);text-align:center;font-size:12pt}
+.month-period{margin-top:1mm;text-align:center;color:#475569;font-size:8pt}
+.week-label{display:inline-block;margin-top:1mm;padding:1mm 2mm;border-radius:1mm;color:#fff;background:var(--week-color);font-size:9pt;font-weight:700}
+.institution-block{text-align:right}
+.institution{display:block;text-align:right;font-size:9pt;color:#1a237e}
+.page-number{padding-top:1mm;text-align:right;font-size:8pt;color:#475569}
+.distribution-table{width:100%;flex:1;table-layout:fixed;border-collapse:collapse;margin-top:2mm;font-size:7pt;line-height:1.15}
+.distribution-table th,.distribution-table td{border:.25mm solid #64748b;padding:.7mm;vertical-align:top;text-align:center;overflow-wrap:anywhere}
+.distribution-table thead th{background:#eef2ff;color:#1a237e;font-size:7pt}
+.distribution-table .date{width:18mm}
+.distribution-table textarea{display:block;width:100%;height:18mm;min-height:18mm;resize:none;padding:1mm;border:0;background:transparent;font:7pt/1.2 Arial,sans-serif;color:#172554;white-space:pre-wrap}
+.distribution-table textarea:disabled{color:#64748b;background:#f1f5f9;font-style:italic}
+.distribution-signature{margin-top:1mm;padding-top:1mm;border-top:.25mm solid #64748b;font-size:6.5pt}
+@media screen{body{padding:12px}.distribution-page{max-width:1400px;margin:0 auto 16px;padding:12px;background:white;box-shadow:0 3px 20px #0002}.distribution-table textarea{height:90px;min-height:90px;border:1px solid #cbd5e1;border-radius:3px}.distribution-table th,.distribution-table td{padding:4px}}
+@media print{.controls{display:none}.distribution-page{height:190mm;padding:0;margin:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.distribution-page:last-child{break-after:auto;page-break-after:auto}.month-top,.week-label{-webkit-print-color-adjust:exact;print-color-adjust:exact}.distribution-table tr{break-inside:avoid;page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="controls">
+<label>M&ecirc;s <input id="monthChoice" type="month" value="2027-01"></label>
+<button class="save" id="saveDistribution" type="button">Salvar distribui&ccedil;&atilde;o</button>
+<button id="printCalendar" type="button">Imprimir / PDF</button>
+</div>
+<main id="calendar"></main>
+<script>
+const cycles=${cyclesJson};
+const meals=${mealsJson};
+const logo=${JSON.stringify(logo)};
+const institution=${JSON.stringify(institution)};
+const calendar=document.getElementById("calendar");
+const pad=n=>String(n).padStart(2,"0");
+const colors=[["#166534","#eaf5ec"],["#1d4ed8","#eaf1ff"],["#9a3412","#fff0e7"],["#7e22ce","#f5edff"],["#be123c","#fff0f2"]];
+const esc=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function render(){
+ const value=document.getElementById("monthChoice").value;
+ const parts=value.split("-").map(Number);
+ const year=parts[0],month=parts[1];
+ if(!year||!month)return;
+ const first=new Date(year,month-1,1);
+ const count=new Date(year,month,0).getDate();
+ const monthName=first.toLocaleDateString("pt-BR",{month:"long"});
+ const period="01 a "+pad(count)+" de "+monthName.charAt(0).toUpperCase()+monthName.slice(1)+" de "+year;
+ const offset=(first.getDay()+6)%7;
+ const weeks=Math.ceil((offset+count)/7);
+ const pages=[];
+ for(let week=0;week<weeks;week++){
+  const firstDay=1-offset+week*7;
+  const rows=[];
+  for(let day=firstDay;day<=firstDay+6;day++){
+   if(day<1||day>count)continue;
+   const cycle=((day-1)%10)+1;
+   const plan=cycles.find(item=>item.cycle===cycle);
+   const dateKey=year+"-"+pad(month)+"-"+pad(day);
+   const hasPeriod=Boolean(plan&&(plan.periodDates?.length||plan.periodRanges?.length));
+   const inPeriod=!hasPeriod||plan.periodDates?.includes(dateKey)||plan.periodRanges?.some(range=>(!range.start||dateKey>=range.start)&&(!range.end||dateKey<=range.end));
+   const saved=plan?.distribution?.[value]?.[String(day)]||{};
+   const cells=meals.map(meal=>"<td><textarea data-day=\\""+day+"\\" data-meal=\\""+meal.id+"\\" aria-label=\\""+esc(meal.title)+" dia "+pad(day)+"\\" "+(inPeriod?"":"disabled placeholder=\\"Fora do periodo\\"")+">"+esc(saved[meal.id]||"")+"</textarea></td>").join("");
+   rows.push("<tr><th class=\\"date\\">"+pad(day)+"<br>C"+cycle+"</th>"+cells+"</tr>");
+  }
+  const start=pad(Math.max(1,firstDay));
+  const end=pad(Math.min(count,firstDay+6));
+  const color=colors[week%colors.length];
+  pages.push("<section class=\\"distribution-page\\"><header class=\\"month-top\\" style=\\"--week-color:"+color[0]+";--week-tint:"+color[1]+"\\"><img class=\\"brand\\" src=\\""+logo+"\\" alt=\\"TratamentoWeb\\"><div class=\\"month-heading\\"><h1>Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o</h1><div class=\\"month-period\\">Per&iacute;odo: "+period+"</div><div class=\\"week-label\\">Semana "+(week+1)+" &middot; "+start+" a "+end+" de "+monthName+"</div></div><div class=\\"institution-block\\"><strong class=\\"institution\\">Institui&ccedil;&atilde;o: "+institution+"</strong><div class=\\"page-number\\">P&aacute;gina "+(week+1)+" de "+weeks+"</div></div></header><table class=\\"distribution-table\\"><thead><tr><th class=\\"date\\">Dia / ciclo</th>"+meals.map(meal=>"<th>"+esc(meal.title)+"</th>").join("")+"</tr></thead><tbody>"+rows.join("")+"</tbody></table><footer class=\\"distribution-signature\\">Plano de Distribui&ccedil;&atilde;o &middot; preenchimento livre para orienta&ccedil;&atilde;o da cozinha</footer></section>");
+ }
+ calendar.innerHTML=pages.join("");
+}
+document.getElementById("monthChoice").addEventListener("change",render);
+document.getElementById("printCalendar").addEventListener("click",()=>window.print());
+document.getElementById("saveDistribution").addEventListener("click",async()=>{
+ const button=document.getElementById("saveDistribution");
+ const data={};
+ calendar.querySelectorAll("textarea[data-day]:not(:disabled)").forEach(field=>{
+  const day=field.dataset.day;
+  data[day]??={};
+  data[day][field.dataset.meal]=field.value;
+ });
+ button.disabled=true;
+ button.textContent="Salvando...";
+ try{
+  const saved=await window.opener?.planoAlimentarInstance?.salvarDistribuicaoMensalOrganizacao(document.getElementById("monthChoice").value,data);
+  button.disabled=false;
+  button.textContent=saved?"Distribui&ccedil;&atilde;o salva":"Salvar distribui&ccedil;&atilde;o";
+ }catch(error){
+  button.disabled=false;
+  button.textContent="Salvar distribui&ccedil;&atilde;o";
+  alert("N&atilde;o foi poss&iacute;vel salvar la distribui&ccedil;&atilde;o.");
+ }
+});
+render();
+<\/script>
+</body>
+</html>`;
         windowRef.document.open();
-        windowRef.document.write(
-            '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o</title>' +
-            '<style>@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#fff}.controls{display:flex;align-items:center;gap:8px;margin:10px 0}.controls button{padding:8px 12px;border:0;border-radius:6px;color:#fff;background:#1a237e;font-weight:700;cursor:pointer}.controls .save{background:#0f766e}.controls input{padding:6px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}.distribution-page{height:190mm;padding:0;margin:0 0 4mm;break-after:page;page-break-after:always;display:flex;flex-direction:column}.distribution-page:last-child{break-after:auto;page-break-after:auto}.month-top{display:grid;grid-template-columns:18mm minmax(0,1fr) 52mm;gap:3mm;align-items:center;border-bottom:1.5px solid #1a237e;padding:1mm 2mm 2mm}.brand{width:16mm;height:11mm;object-fit:contain;object-position:left center}.month-heading h1{margin:0;color:#1a237e;text-align:center;font-size:12pt}.month-period{margin-top:1mm;text-align:center;color:#475569;font-size:8pt}.week-label{display:inline-block;margin-top:1mm;padding:1mm 2mm;border-radius:1mm;color:#fff;font-size:9pt;font-weight:700}.institution-block{text-align:right}.institution{display:block;text-align:right;font-size:9pt;color:#1a237e}.page-number{padding-top:1mm;text-align:right;font-size:8pt;color:#475569}.distribution-table{width:100%;flex:1;table-layout:fixed;border-collapse:collapse;margin-top:2mm;font-size:7pt;line-height:1.15}.distribution-table th,.distribution-table td{border:.25mm solid #64748b;padding:.7mm;vertical-align:top;text-align:center;overflow-wrap:anywhere}.distribution-table thead th{background:#eef2ff;color:#1a237e;font-size:7pt}.distribution-table .date{width:18mm}.distribution-table textarea{display:block;width:100%;height:18mm;min-height:18mm;resize:none;padding:1mm;border:0;background:transparent;font:7pt/1.2 Arial,sans-serif;color:#172554;white-space:pre-wrap}.distribution-signature{margin-top:1mm;padding-top:1mm;border-top:.25mm solid #64748b;font-size:6.5pt}@media screen{body{padding:12px}.distribution-page{max-width:1400px;margin:0 auto 16px;padding:12px;background:white;box-shadow:0 3px 20px #0002}.distribution-table textarea{height:90px;min-height:90px;border:1px solid #cbd5e1;border-radius:3px}.distribution-table th,.distribution-table td{padding:4px}}@media print{.controls{display:none}.distribution-page{height:190mm;padding:0;margin:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.distribution-page:last-child{break-after:auto;page-break-after:auto}.month-top,.week-label{-webkit-print-color-adjust:exact;print-color-adjust:exact}.distribution-table tr{break-inside:avoid;page-break-inside:avoid}}</style></head><body><div class="controls"><label>Mes <input id="monthChoice" type="month" value="2027-01"></label><button class="save" id="saveDistribution" type="button">Salvar distribui&ccedil;&atilde;o</button><button id="printCalendar" type="button">Imprimir / PDF</button></div><main id="calendar"></main>' +
-            '<script>const cycles=' + cyclesJson + ';const meals=' + mealsJson + ';const calendar=document.getElementById("calendar");const pad=n=>String(n).padStart(2,"0");const colors=[["#166534","#eaf5ec"],["#1d4ed8","#eaf1ff"],["#9a3412","#fff0e7"],["#7e22ce","#f5edff"],["#be123c","#fff0f2"]];const esc=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");function render(){const value=document.getElementById("monthChoice").value;const parts=value.split("-").map(Number);const year=parts[0],month=parts[1];if(!year||!month)return;const first=new Date(year,month-1,1);const count=new Date(year,month,0).getDate();const monthName=first.toLocaleDateString("pt-BR",{month:"long"});const period="01 a "+pad(count)+" de "+monthName.charAt(0).toUpperCase()+monthName.slice(1)+" de "+year;const offset=(first.getDay()+6)%7;const weeks=Math.ceil((offset+count)/7);const pages=[];for(let week=0;week<weeks;week++){const firstDay=1-offset+week*7;const rows=[];for(let day=firstDay;day<=firstDay+6;day++){if(day<1||day>count)continue;const cycle=((day-1)%10)+1;const plan=cycles.find(item=>item.cycle===cycle);const saved=plan?.distribution?.[value]?.[String(day)]||{};const cells=meals.map(meal=>"<td><textarea data-day=\""+day+"\" data-meal=\""+meal.id+"\" aria-label=\""+esc(meal.title)+" dia "+pad(day)+"\">"+esc(saved[meal.id]||"")+"</textarea></td>").join("");rows.push("<tr><th class=\\"date\\">"+pad(day)+"<br>C"+cycle+"</th>"+cells+"</tr>")}const start=pad(Math.max(1,firstDay));const end=pad(Math.min(count,firstDay+6));const color=colors[week%colors.length];pages.push("<section class=\\"distribution-page\\"><header class=\\"month-top\\" style=\\"background:"+color[1]+";border-color:"+color[0]+"\\"><img class=\\"brand\\" src=\\""+' + JSON.stringify(logo) + '+"\\" alt=\\"TratamentoWeb\\"><div class=\\"month-heading\\"><h1>Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o</h1><div class=\\"month-period\\">Per&iacute;odo: "+period+"</div><div class=\\"week-label\\" style=\\"background:"+color[0]+"\\">Semana "+(week+1)+" &middot; "+start+" a "+end+" de "+monthName+"</div></div><div class=\\"institution-block\\"><strong class=\\"institution\\">Institui&ccedil;&atilde;o: "+' + JSON.stringify(institution) + '+"</strong><div class=\\"page-number\\">P&aacute;gina "+(week+1)+" de "+weeks+"</div></div></header><table class=\\"distribution-table\\"><thead><tr><th class=\\"date\\">Dia / ciclo</th>"+meals.map(meal=>"<th>"+esc(meal.title)+"</th>").join("")+"</tr></thead><tbody>"+rows.join("")+"</tbody></table><footer class=\\"distribution-signature\\">Plano de Distribui&ccedil;&atilde;o &middot; preenchimento livre para orienta&ccedil;&atilde;o da cozinha</footer></section>")}calendar.innerHTML=pages.join("")}document.getElementById("monthChoice").addEventListener("change",render);document.getElementById("printCalendar").addEventListener("click",()=>window.print());document.getElementById("saveDistribution").addEventListener("click",async()=>{const button=document.getElementById("saveDistribution");button.disabled=true;const data={};calendar.querySelectorAll("textarea[data-day]").forEach(field=>{const day=field.dataset.day;data[day]??={};data[day][field.dataset.meal]=field.value});try{const saved=await window.opener?.planoAlimentarInstance?.salvarDistribuicaoMensalOrganizacao(document.getElementById("monthChoice").value,data);button.disabled=false;if(saved)button.textContent="Salvo"}catch(error){button.disabled=false;alert("N\u00e3o foi poss\u00edvel salvar a distribui\u00e7\u00e3o")}});render();</script></body></html>'
-        );
+        windowRef.document.write(html);
         windowRef.document.close();
     }
 
