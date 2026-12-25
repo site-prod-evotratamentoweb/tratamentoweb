@@ -1117,7 +1117,7 @@ document.getElementById("saveDistribution").addEventListener("click",async()=>{
   console.error("Não foi possível salvar a distribuição mensal.",error);
   button.disabled=false;
   button.textContent="Salvar distribuição";
-  alert("Não foi possível salvar o Cardápio Mensal de Distribuição. Verifique a conexão e tente novamente."+(error?.code?"\nCódigo: "+error.code:""));
+  alert("Não foi possível salvar o Cardápio Mensal de Distribuição. Verifique a conexão e tente novamente."+(error?.code?"\\nCódigo: "+error.code:""));
  }
 });
 render();
