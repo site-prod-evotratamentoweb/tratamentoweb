@@ -4731,6 +4731,7 @@ loadSavedMonth();
         const plano = this.planosList.find((registro) => registro.id === planoId);
         if (!plano) return;
 
+        this.planoExpandido = planoId;
         this.planoEditando = { ...plano };
         this.periodoDatasRascunho = [...new Set(plano.periodo_datas || [])].sort();
         this.itensPlano = this.criarEstadoItensPlano(plano);
@@ -4753,8 +4754,10 @@ loadSavedMonth();
         const modal = document.getElementById('modalVisualizarPlano');
         const titulo = document.getElementById('modalVisualizarPlanoTitulo');
         const formWrapper = modal?.querySelector('[data-visualizar-plano-form]');
+        const formCriacaoOculto = document.querySelector('#modalPlano [data-plano-form]');
         const actionsWrapper = modal?.querySelector('[data-visualizar-plano-actions]');
         const concluirButton = document.getElementById('btnConcluirEdicaoPlanoVisualizado');
+        if (formCriacaoOculto) formCriacaoOculto.innerHTML = '';
         if (titulo) {
             titulo.textContent = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
             titulo.dataset.planoId = planoId;
