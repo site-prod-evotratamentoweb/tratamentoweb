@@ -192,6 +192,7 @@ export class FuncoesCompartilhadas {
             const profissionalDoc = await getDoc(profissionalRef);
             
             if (!profissionalDoc.exists()) {
+                if (options.throwOnError === true) throw new Error('Profissional não encontrado no projeto da organização.');
                 return [];
             }
             
@@ -248,8 +249,12 @@ export class FuncoesCompartilhadas {
             }
             
             if (pacientesList.length > 0) {
-                const logins = pacientesList.map(({ login }) => login).join(',');
-                const { statuses = {} } = await apiAutenticada(`/api/patients/statuses?logins=${encodeURIComponent(logins)}`);
+                const statuses = {};
+                for (let index = 0; index < pacientesList.length; index += 200) {
+                    const logins = pacientesList.slice(index, index + 200).map(({ login }) => login).join(',');
+                    const response = await apiAutenticada(`/api/patients/statuses?logins=${encodeURIComponent(logins)}`);
+                    Object.assign(statuses, response.statuses || {});
+                }
                 pacientesList.forEach((paciente) => {
                     paciente.status_ativo_login = statuses[paciente.login] === true;
                 });
@@ -262,6 +267,7 @@ export class FuncoesCompartilhadas {
                 : pacientesList.filter((paciente) => paciente.status_ativo_login === true);
             
         } catch (error) {
+            if (options.throwOnError === true) throw error;
             return [];
         }
     }
