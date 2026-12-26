@@ -1431,7 +1431,7 @@ loadSavedMonth();
                     </div>
                     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;">
                         <div style="font-size: 12px; color: #64748b;">Quantidade</div>
-                        <div style="font-size: 18px; font-weight: 700; color: #1e293b;">${this.formatarNumero(resumo.gramas || 0, 0)} g</div>
+                        <div style="font-size: 18px; font-weight: 700; color: #1e293b;">${this.formatarGramaturaDecimal(resumo.gramas)} g</div>
                     </div>
                 </div>
                 <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; line-height: 1.6;">
@@ -1954,7 +1954,7 @@ loadSavedMonth();
             return quantidadeTexto;
         }
 
-        return `${quantidadeTexto} (${this.formatarNumero(gramas, 0)} g)`;
+        return `${quantidadeTexto} (${this.formatarGramaturaDecimal(gramas)} g)`;
     }
 
     getRefeicoesPlano() {
@@ -3665,7 +3665,7 @@ loadSavedMonth();
                         </div>
                         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;">
                             <div style="font-size: 12px; color: #64748b;">Porção</div>
-                            <div style="font-size: 18px; font-weight: 700; color: #1e293b;">${this.formatarNumero(nutrientes.gramas || 0, 0)} g</div>
+                            <div style="font-size: 18px; font-weight: 700; color: #1e293b;">${this.formatarGramaturaDecimal(nutrientes.gramas)} g</div>
                         </div>
                     </div>
                     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; line-height: 1.6;">
@@ -3970,7 +3970,7 @@ loadSavedMonth();
                                         <div style="font-size:13px;color:#475569;background:#f8fafc;border-radius:8px;padding:8px;">${this.escapeHtml(opcao?.texto || detalhes.quantidadeTexto || 'Sem descrição')}</div>
                                         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;font-size:13px;line-height:1.45;">
                                             <div><strong>Quantidade</strong><br>${this.escapeHtml(detalhes.quantidadeTexto || 'Não informada')}</div>
-                                            <div><strong>Gramas</strong><br>${this.formatarNumero(detalhes.gramas || 0, 0)} g</div>
+                                            <div><strong>Gramas</strong><br>${this.formatarGramaturaDecimal(detalhes.gramas)} g</div>
                                             <div><strong>Energia</strong><br>${this.formatarNumero(detalhes.kcal || 0, 0)} kcal</div>
                                             <div><strong>Carboidratos</strong><br>${this.formatarNumero(detalhes.carboidratos || 0)} g</div>
                                             <div><strong>Proteínas</strong><br>${this.formatarNumero(detalhes.proteinas || 0)} g</div>
@@ -5072,7 +5072,7 @@ loadSavedMonth();
         return `
             <div class="nutri-row">
                 <span><strong>${this.formatarNumero(resumo.kcal || 0, 0)}</strong> kcal</span>
-                <span><strong>${this.formatarNumero(resumo.gramas || 0, 0)}</strong> g</span>
+                <span><strong>${this.formatarGramaturaDecimal(resumo.gramas)}</strong> g</span>
                 <span><strong>${this.formatarNumero(resumo.carboidratos || 0)}</strong> g carb.</span>
                 <span><strong>${this.formatarNumero(resumo.proteinas || 0)}</strong> g prot.</span>
                 <span><strong>${this.formatarNumero(resumo.gorduras || 0)}</strong> g gord.</span>
@@ -5087,7 +5087,7 @@ loadSavedMonth();
             <div class="option-text">${this.escapeHtml(opcao?.texto || '')}</div>
             <div class="macro-line">
                 <span>${this.escapeHtml(detalhes.quantidadeTexto || 'Quantidade nao informada')}</span>
-                <span>${this.formatarNumero(detalhes.gramas || 0, 0)} g</span>
+                <span>${this.formatarGramaturaDecimal(detalhes.gramas)} g</span>
                 <span>${this.formatarNumero(detalhes.kcal || 0, 0)} kcal</span>
                 <span>${this.formatarNumero(detalhes.carboidratos || 0)} g carb.</span>
                 <span>${this.formatarNumero(detalhes.proteinas || 0)} g prot.</span>
