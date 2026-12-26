@@ -1147,9 +1147,7 @@ loadSavedMonth();
                     .filter(([mealId]) => allowedMeals.has(mealId))
                     .map(([mealId, value]) => [mealId, String(value ?? '')]))]));
             await setDoc(distributionRef, {
-                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: cleanDates },
-                updatedAt: new Date().toISOString(),
-                updatedBy: login
+                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: cleanDates }
             }, { merge: true });
             return true;
         } catch (error) {
