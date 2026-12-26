@@ -1,7 +1,7 @@
 import { FuncoesCompartilhadas } from './0_home.js';
 import { MenuProfissional } from './0_complementos_menu_profissional.js';
 import { criarNavegador } from './0_complementos_menu_navegacao.js';
-import { db, doc, getDoc, updateDoc } from '../0_firebase_api_config.js';
+import { db, doc, getDoc, updateDoc, apiAutenticada } from '../0_firebase_api_config.js';
 
 export class CadastroCliente {
     constructor(userInfo) {
@@ -13,6 +13,8 @@ export class CadastroCliente {
         this.isEditing = false;
         this.editingLogin = null;
         this.resetPasswordLogin = null;
+        this.loginCheckId = 0;
+        this.savingCliente = false;
         this.menu = null;
         this.navegador = criarNavegador(userInfo, this.clientesList);
     }
@@ -38,7 +40,7 @@ export class CadastroCliente {
     }
 
     renderHTML() {
-        const podeCadastrar = this.funcoes.podeCriarPaciente(this.userInfo.perfil);
+        const podeCadastrar = this.funcoes.podeCriarPaciente(this.userInfo.perfil) || this.userInfo.cargo === 'nutricionista';
         
         return `
             <div class="dashboard-container" style="height:calc(100vh - 12px); max-height:calc(100vh - 12px); margin:6px auto; display:flex; flex-direction:column;">
@@ -103,7 +105,7 @@ export class CadastroCliente {
                         <h3 id="modalTitle">📝 Cadastrar Cliente</h3>
                         <button class="close-modal" type="button" style="background:rgba(255,255,255,.18); color:white; border:none; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:18px;">X</button>
                     </div>
-                    <form id="clienteForm" style="flex:1; min-height:0; overflow-y:auto; padding:16px;">
+                    <form id="clienteForm" class="patient-registration-form" style="flex:1; min-height:0; overflow-y:auto; padding:16px;">
                         <div class="form-section">
                             <h4>📋 Dados Pessoais</h4>
                             <div class="form-row">
@@ -113,9 +115,11 @@ export class CadastroCliente {
                                     <small>Somente letras; informe pelo menos nome e sobrenome</small>
                                 </div>
                                 <div class="form-field">
-                                    <label>🔑 Login *</label>
-                                    <input type="text" id="login" required readonly placeholder="Gerado pelo nome completo">
-                                    <small>Gerado automaticamente com o primeiro e o último nome</small>
+                                    <label for="login">🔑 Login *</label>
+                                    <input type="text" id="login" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="loginFeedback" placeholder="ex.: antonio.dias">
+                                    <small>Você pode editar. O login precisa ser único nesta organização.</small>
+                                    <small id="loginFeedback" class="login-feedback" role="status" aria-live="polite"></small>
+                                    <button id="usarLoginSugerido" type="button" class="login-suggestion" hidden></button>
                                 </div>
                             </div>
                             <div class="form-row">
@@ -296,9 +300,26 @@ export class CadastroCliente {
         const loginInput = document.getElementById('login');
         if (nomeInput && loginInput) {
             nomeInput.addEventListener('input', () => {
-                if (!this.isEditing) loginInput.value = this.funcoes.gerarLoginPorNome(nomeInput.value);
+                if (!this.isEditing && loginInput.dataset.manual !== 'true') {
+                    loginInput.value = this.funcoes.gerarLoginPorNome(nomeInput.value);
+                }
+                this.agendarVerificacaoLogin();
+            });
+            loginInput.addEventListener('input', () => {
+                loginInput.dataset.manual = 'true';
+                this.agendarVerificacaoLogin();
+            });
+            loginInput.addEventListener('blur', () => {
+                loginInput.value = loginInput.value.trim().toLowerCase();
+                this.agendarVerificacaoLogin();
             });
         }
+        document.getElementById('dataNascimento')?.addEventListener('change', () => this.agendarVerificacaoLogin());
+        document.getElementById('usarLoginSugerido')?.addEventListener('click', (event) => {
+            loginInput.value = event.currentTarget.dataset.login || '';
+            loginInput.dataset.manual = 'true';
+            this.agendarVerificacaoLogin();
+        });
 
         // Filter
         document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -337,7 +358,7 @@ export class CadastroCliente {
                 this.editingLogin = null;
                 document.getElementById('modalTitle').textContent = '📝 Cadastrar Cliente';
                 document.getElementById('login').disabled = false;
-                document.getElementById('login').readOnly = true;
+                document.getElementById('login').readOnly = false;
                 modal.style.display = 'flex';
             };
         }
@@ -431,16 +452,82 @@ export class CadastroCliente {
                     this.editingLogin = null;
                     document.getElementById('modalTitle').textContent = '📝 Cadastrar Cliente';
                     document.getElementById('login').disabled = false;
-                    document.getElementById('login').readOnly = true;
+                    document.getElementById('login').readOnly = false;
                     document.getElementById('clienteModal').style.display = 'flex';
                 };
             }
         }
     }
 
+    agendarVerificacaoLogin() {
+        if (this.isEditing) return;
+        const checkId = ++this.loginCheckId;
+        setTimeout(() => {
+            if (checkId === this.loginCheckId) void this.verificarDisponibilidadeLogin(checkId);
+        }, 350);
+    }
+
+    async verificarDisponibilidadeLogin(checkId) {
+        const nome = this.funcoes.normalizarNomeCompleto(document.getElementById('nome')?.value);
+        const dataNascimento = document.getElementById('dataNascimento')?.value || '';
+        const loginInput = document.getElementById('login');
+        const feedback = document.getElementById('loginFeedback');
+        const suggestion = document.getElementById('usarLoginSugerido');
+        if (!loginInput || !feedback || !suggestion) return;
+        const login = loginInput.value.trim().toLowerCase();
+        suggestion.hidden = true;
+        if (!this.funcoes.validarNomeCompleto(nome) || !dataNascimento) {
+            feedback.textContent = 'Informe o nome completo e a data de nascimento para verificar o login.';
+            feedback.dataset.state = 'neutral';
+            return;
+        }
+        if (!/^[a-z][a-z0-9]*(?:\.[a-z0-9]+)+$/.test(login)) {
+            feedback.textContent = 'Use um login como antonio.luiz, sem espaços ou acentos.';
+            feedback.dataset.state = 'error';
+            return;
+        }
+        feedback.textContent = 'Verificando disponibilidade na organização...';
+        feedback.dataset.state = 'neutral';
+        try {
+            const result = await apiAutenticada('/api/patients/availability', {
+                method: 'POST',
+                body: JSON.stringify({ nome, dataNascimento, login })
+            });
+            if (checkId !== this.loginCheckId || this.isEditing) return;
+            if (result.duplicado) {
+                feedback.textContent = `Este paciente já está cadastrado como ${result.login_existente}.`;
+                feedback.dataset.state = 'error';
+                return;
+            }
+            if (loginInput.dataset.manual !== 'true' && result.login_sugerido) {
+                loginInput.value = result.login_sugerido;
+            }
+            if (loginInput.dataset.manual !== 'true' || result.login_disponivel === true) {
+                feedback.textContent = `Login disponível nesta organização: ${loginInput.value}.`;
+                feedback.dataset.state = 'success';
+            } else {
+                feedback.textContent = `O login ${login} já existe nesta organização.`;
+                feedback.dataset.state = 'error';
+                if (result.login_sugerido && result.login_sugerido !== login) {
+                    suggestion.textContent = `Usar sugestão: ${result.login_sugerido}`;
+                    suggestion.dataset.login = result.login_sugerido;
+                    suggestion.hidden = false;
+                }
+            }
+        } catch (error) {
+            if (checkId !== this.loginCheckId) return;
+            feedback.textContent = error.message || 'Não foi possível verificar o login agora.';
+            feedback.dataset.state = 'error';
+        }
+    }
+
     clearForm() {
+        this.loginCheckId += 1;
         document.getElementById('nome').value = '';
         document.getElementById('login').value = '';
+        document.getElementById('login').dataset.manual = 'false';
+        document.getElementById('loginFeedback').textContent = '';
+        document.getElementById('usarLoginSugerido').hidden = true;
         document.getElementById('dataNascimento').value = '';
         document.getElementById('sexo').value = '';
         document.getElementById('telefone').value = '';
@@ -450,11 +537,15 @@ export class CadastroCliente {
     }
 
     async saveCliente() {
+        if (this.savingCliente) return;
+        this.savingCliente = true;
+        const submitButton = document.querySelector('#clienteForm button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         try {
             const nome = this.funcoes.normalizarNomeCompleto(document.getElementById('nome').value);
             const login = this.isEditing
                 ? this.editingLogin
-                : this.funcoes.gerarLoginPorNome(nome);
+                : document.getElementById('login').value.trim().toLowerCase();
             document.getElementById('login').value = login;
             const existingCliente = this.isEditing
                 ? this.clientesList.find(c => c.login === this.editingLogin)
@@ -483,6 +574,9 @@ export class CadastroCliente {
             await this.loadClientes();
         } catch (error) {
             alert('❌ Erro: ' + error.message);
+        } finally {
+            this.savingCliente = false;
+            if (submitButton) submitButton.disabled = false;
         }
     }
         
@@ -496,6 +590,9 @@ export class CadastroCliente {
         document.getElementById('nome').value = cliente.nome || '';
         document.getElementById('login').value = cliente.login;
         document.getElementById('login').disabled = true;
+        document.getElementById('loginFeedback').textContent = 'O login existente não é alterado nesta edição.';
+        document.getElementById('loginFeedback').dataset.state = 'neutral';
+        document.getElementById('usarLoginSugerido').hidden = true;
         document.getElementById('dataNascimento').value = cliente.dataNascimento || '';
         document.getElementById('sexo').value = cliente.sexo || '';
         document.getElementById('telefone').value = cliente.telefone || '';

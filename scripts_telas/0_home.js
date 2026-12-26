@@ -4,13 +4,11 @@ import {
     getDocs, 
     doc, 
     setDoc, 
-    runTransaction,
     deleteDoc,
     getDoc, 
     addDoc, 
     auth, 
     signOut, 
-    serverTimestamp,
     updateDoc,
     query,
     where,
@@ -355,7 +353,7 @@ export class FuncoesCompartilhadas {
     static async registerPaciente(pacienteData) {
         const nome = this.normalizarNomeCompleto(pacienteData.nome);
         const { dataNascimento, sexo } = pacienteData;
-        const loginBase = this.gerarLoginPorNome(nome);
+        const login = String(pacienteData.login || '').trim().toLowerCase();
         
         if (!nome || !dataNascimento || !sexo) {
             throw new Error('Preencha todos os campos!');
@@ -364,100 +362,51 @@ export class FuncoesCompartilhadas {
         if (!this.validarNomeCompleto(nome)) {
             throw new Error('O nome deve conter somente letras e ter, no mínimo, nome e sobrenome.');
         }
+        if (!/^[a-z][a-z0-9]*(?:\.[a-z0-9]+)+$/.test(login)) {
+            throw new Error('Use um login como antonio.luiz, sem espaços ou acentos.');
+        }
         
         if (!this.validarIdade(dataNascimento)) {
             throw new Error('Paciente deve ter 18 anos ou mais!');
         }
         
-        const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
         const disponibilidade = await apiAutenticada('/api/patients/availability', {
             method: 'POST',
-            body: JSON.stringify({ nome, dataNascimento })
+            body: JSON.stringify({ nome, dataNascimento, login })
         });
 
         if (disponibilidade.duplicado) {
             throw new Error(`Já existe um paciente com este nome e esta data de nascimento (${disponibilidade.login_existente}).`);
         }
 
-        const login = disponibilidade.login_sugerido || loginBase;
-        const adicionarNumeracao = login !== loginBase;
-        if (adicionarNumeracao) {
-            const confirmou = window.confirm(
-                `O login "${loginBase}" já existe. Deseja criar o novo login como "${login}"?`
-            );
-            if (!confirmou) throw new Error('Criação cancelada: o login não pode ser repetido.');
+        if (disponibilidade.login_disponivel !== true) {
+            throw new Error(`O login "${login}" já existe nesta organização. Sugestão: ${disponibilidade.login_sugerido}.`);
         }
 
         const codigo = this.gerarSenhaPrimeiroAcesso(dataNascimento);
         if (!/^\d{8}$/.test(codigo)) {
             throw new Error('A data de nascimento não permite gerar a senha de primeiro acesso.');
         }
-        const emailGerado = this.gerarEmailPorLogin(login, currentUser.organizacao);
-        
         const loginExiste = await this.verificarLoginExistente(login);
         if (loginExiste) {
             throw new Error('❌ Este login já está cadastrado! Escolha outro.');
         }
         
         try {
-            const pacienteRef = doc(db, "logins", login);
-            const profissionalRef = doc(db, "logins", currentUser.login);
-            let pacientesAnteriores = {};
-            
-            const pacienteDataToSave = {
-                nome: nome.toUpperCase(),
-                email: emailGerado,
-                dataNascimento: dataNascimento,
-                sexo: sexo,
-                cargo: "paciente",
-                perfil: "operador",
-                profissionais_vinculados: {
-                    [currentUser.login]: {
-                        cargo: currentUser.cargo,
-                        nome: currentUser.nome
-                    }
-                },
-                dataHoraCadastro: serverTimestamp(),
-                codigo_temporario: codigo
-            };
-            
-            await runTransaction(db, async (transaction) => {
-                const [profissionalDoc, pacienteDoc] = await Promise.all([
-                    transaction.get(profissionalRef),
-                    transaction.get(pacienteRef)
-                ]);
-                if (!profissionalDoc.exists()) throw new Error('Profissional não encontrado.');
-                if (pacienteDoc.exists()) throw new Error('Este login acabou de ser utilizado. Tente novamente.');
-
-                pacientesAnteriores = profissionalDoc.data().pacientes || {};
-                transaction.set(pacienteRef, pacienteDataToSave);
-                transaction.update(profissionalRef, {
-                    pacientes: {
-                        ...pacientesAnteriores,
-                        [login]: pacienteDataToSave.nome
-                    }
-                });
+            await apiAutenticada('/api/patients', {
+                method: 'POST',
+                body: JSON.stringify({
+                    login,
+                    nome,
+                    dataNascimento,
+                    sexo,
+                    telefone: pacienteData.telefone || '',
+                    whatsapp: pacienteData.whatsapp || '',
+                    endereco: pacienteData.endereco || '',
+                    codigo_temporario: codigo
+                })
             });
 
-            try {
-                await apiAutenticada('/api/patients', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        login,
-                        nome,
-                        dataNascimento,
-                        codigo_temporario: codigo,
-                        adicionar_numeracao: adicionarNumeracao
-                    })
-                });
-            } catch (error) {
-                await Promise.allSettled([
-                    deleteDoc(pacienteRef),
-                    updateDoc(profissionalRef, { pacientes: pacientesAnteriores })
-                ]);
-                throw error;
-            }
-            
             return { 
                 success: true, 
                 message: `✅ Paciente "${nome}" cadastrado com sucesso!`,

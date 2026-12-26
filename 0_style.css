@@ -2809,6 +2809,88 @@ body.profile-profissional .form-section h4 {
     margin: 0 0 12px;
 }
 
+#clienteModal .modal-content {
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, .28);
+}
+
+#clienteModal .patient-registration-form {
+    background: #f1f5f9;
+}
+
+#clienteModal .form-section {
+    background: #fff;
+    border: 1px solid #dbe3ef;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+}
+
+#clienteModal .form-section h4 {
+    margin: 0 0 16px;
+    color: #1a237e;
+    font-size: 16px;
+}
+
+#clienteModal .form-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+#clienteModal .form-row:last-child { margin-bottom: 0; }
+#clienteModal .form-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#clienteModal .form-field label { color: #334155; font-size: 13px; font-weight: 700; }
+#clienteModal .form-field input,
+#clienteModal .form-field select {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    color: #0f172a;
+    outline: none;
+}
+#clienteModal .form-field input:focus,
+#clienteModal .form-field select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+#clienteModal #login { font-family: ui-monospace, Consolas, monospace; letter-spacing: .02em; }
+#clienteModal .form-field small { color: #64748b; font-size: 12px; line-height: 1.4; }
+#clienteModal .login-feedback[data-state="success"] { color: #166534; font-weight: 700; }
+#clienteModal .login-feedback[data-state="error"] { color: #b91c1c; font-weight: 700; }
+#clienteModal .login-suggestion {
+    align-self: flex-start;
+    padding: 7px 11px;
+    border: 1px solid #93c5fd;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 700;
+    cursor: pointer;
+}
+#clienteModal .login-suggestion[hidden] { display: none; }
+#clienteModal .form-actions {
+    position: sticky;
+    bottom: -16px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 0 0;
+    background: #f1f5f9;
+}
+
+@media (max-width: 640px) {
+    #clienteModal .form-row { grid-template-columns: 1fr; }
+    #clienteModal .form-section { padding: 14px; }
+    #clienteModal .form-actions { flex-wrap: wrap; }
+    #clienteModal .form-actions button { flex: 1 1 130px; }
+}
+
 body.profile-profissional .search-input-wrapper {
     flex: 1;
     min-width: 240px;
