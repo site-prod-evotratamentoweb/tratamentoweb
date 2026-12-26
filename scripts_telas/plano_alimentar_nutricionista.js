@@ -1733,8 +1733,8 @@ loadSavedMonth();
                     <select class="configFoodUnidade" style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: white;">
                         ${this.renderSelectOptions(this.unidadesAlimentos, unidade)}
                     </select>
-                    <input class="configFoodGramas" type="number" min="0.1" step="0.1" value="${this.escapeHtml(gramasEfetivas)}" ${unidadeDireta ? 'disabled' : ''} style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: ${unidadeDireta ? '#f1f5f9' : 'white'};">
-                    <span style="font-size: 12px; color: #64748b;">${unidadeDireta ? 'medida direta' : `${this.formatarNumero(gramasEfetivas, 1)} g`}</span>
+                    <input class="configFoodGramas" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex: 0,5" value="${this.escapeHtml(this.formatarGramaturaDecimal(gramasEfetivas))}" ${unidadeDireta ? 'disabled' : ''} style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: ${unidadeDireta ? '#f1f5f9' : 'white'};">
+                    <span class="configFoodEstimativa" style="font-size: 12px; color: #64748b;">${unidadeDireta ? 'medida direta' : `${this.formatarGramaturaDecimal(gramasEfetivas)} g`}</span>
                 </div>
             `;
         }).join('');
@@ -1933,6 +1933,15 @@ loadSavedMonth();
             minimumFractionDigits: 0,
             maximumFractionDigits: casas
         });
+    }
+
+    lerGramaturaDecimal(valor) {
+        const texto = String(valor ?? '').trim().replace(',', '.');
+        return /^\d+(?:\.\d+)?$/.test(texto) ? Number(texto) : NaN;
+    }
+
+    formatarGramaturaDecimal(valor) {
+        return Number(valor || 0).toLocaleString('pt-BR', { useGrouping: false, maximumFractionDigits: 6 });
     }
 
     formatarQuantidadePreview(alimento, quantidade = 1, curto = false) {
@@ -2645,7 +2654,7 @@ loadSavedMonth();
                     </select>
                 </label>
                 <label style="font-size: 12px; color: #475569;">Gramatura por unidade
-                    <input id="foodGramasUnidade" type="number" min="0.1" step="0.1" placeholder="Ex: 60" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;">
+                    <input id="foodGramasUnidade" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex: 0,5" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;">
                 </label>
                 <label style="font-size: 12px; color: #475569;">kcal<input id="foodKcal" type="number" step="0.1" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
                 <label style="font-size: 12px; color: #475569;">Carb<input id="foodCarboidratos" type="number" step="0.1" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
@@ -2797,16 +2806,24 @@ loadSavedMonth();
                 const row = select.closest('.configFoodRow');
                 const alimento = this.alimentosBase.find((item) => item.id === row?.dataset.foodId);
                 const input = row?.querySelector('.configFoodGramas');
-                const estimativa = row?.querySelector('span:last-child');
+                const estimativa = row?.querySelector('.configFoodEstimativa');
                 if (!alimento || !input || !estimativa) return;
 
                 const unidadeDireta = this.unidadeIndicaGramatura(select.value);
                 const alimentoPreview = { ...alimento, unidadePadrao: select.value };
                 const gramas = unidadeDireta ? 1 : this.obterGramasPorUnidadeEstimado(alimentoPreview);
                 input.disabled = unidadeDireta;
-                input.value = gramas;
+                input.value = this.formatarGramaturaDecimal(gramas);
                 input.style.background = unidadeDireta ? '#f1f5f9' : 'white';
-                estimativa.textContent = unidadeDireta ? 'medida direta' : `${this.formatarNumero(gramas, 1)} g`;
+                estimativa.textContent = unidadeDireta ? 'medida direta' : `${this.formatarGramaturaDecimal(gramas)} g`;
+            });
+        });
+        document.querySelectorAll('.configFoodGramas').forEach((input) => {
+            input.addEventListener('input', () => {
+                const estimativa = input.closest('.configFoodRow')?.querySelector('.configFoodEstimativa');
+                const gramas = this.lerGramaturaDecimal(input.value);
+                if (estimativa) estimativa.textContent = Number.isFinite(gramas) && gramas > 0
+                    ? `${this.formatarGramaturaDecimal(gramas)} g` : 'Gramatura inválida';
             });
         });
     }
@@ -2875,7 +2892,7 @@ loadSavedMonth();
             const unidadeDireta = this.unidadeIndicaGramatura(unidadePadrao);
             const gramasPorUnidade = unidadeDireta
                 ? 1
-                : Number(row.querySelector('.configFoodGramas')?.value || 0);
+                : this.lerGramaturaDecimal(row.querySelector('.configFoodGramas')?.value);
 
             if (!alimento || !unidadePadrao) continue;
             if (!unidadeDireta && (!Number.isFinite(gramasPorUnidade) || gramasPorUnidade <= 0)) {
@@ -4050,7 +4067,8 @@ loadSavedMonth();
         document.getElementById('foodNome').value = alimento.nome || '';
         document.getElementById('foodCategoria').value = alimento.categoria || '';
         document.getElementById('foodUnidade').value = alimento.unidadePadrao || '';
-        document.getElementById('foodGramasUnidade').value = alimento.gramasPorUnidade || '';
+        document.getElementById('foodGramasUnidade').value = alimento.gramasPorUnidade
+            ? this.formatarGramaturaDecimal(alimento.gramasPorUnidade) : '';
         document.getElementById('foodKcal').value = alimento.kcal || '';
         document.getElementById('foodCarboidratos').value = alimento.carboidratos || '';
         document.getElementById('foodProteinas').value = alimento.proteinas || '';
@@ -4096,7 +4114,7 @@ loadSavedMonth();
         const unidadeDireta = this.unidadeIndicaGramatura(unidadePadrao);
         const gramasPorUnidade = unidadeDireta
             ? 1
-            : Number(document.getElementById('foodGramasUnidade')?.value || 0);
+            : this.lerGramaturaDecimal(document.getElementById('foodGramasUnidade')?.value);
         if (!unidadeDireta && (!Number.isFinite(gramasPorUnidade) || gramasPorUnidade <= 0)) {
             alert('Informe a gramatura por unidade deste alimento.');
             return;
