@@ -65,18 +65,27 @@ export class PlanoAlimentarCliente {
             return;
         }
 
+        let modoOrgAtivo = false;
+        try {
+            const organization = await getDoc(doc(db, 'config', 'organization'));
+            modoOrgAtivo = organization.data()?.modo_org === true;
+        } catch (_error) {
+            // Sem confirmação do modo institucional, usa a coleção individual.
+        }
+
         try {
             const nutricionistaLogin = this.profissionalInfo.login;
             const pacienteLogin = this.userInfo.login; // GARANTE que é o login do paciente logado
             
-            // Estrutura: planos_alimentares > nutricionista > paciente (login do paciente)
-            const planosRef = collection(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin);
-            const querySnapshot = await getDocs(planosRef);
-            
-            this.planosList = [];
-            querySnapshot.forEach((docSnap) => {
-                this.planosList.push({ id: docSnap.id, ...docSnap.data() });
-            });
+            if (!modoOrgAtivo || this.pacienteData?.plano_individual === true) {
+                const planosRef = collection(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin);
+                const querySnapshot = await getDocs(planosRef);
+                this.planosList = querySnapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+            } else {
+                const snapshot = await getDoc(doc(db, 'planos_alimentares', nutricionistaLogin));
+                this.planosList = Object.entries(snapshot.data()?.plano_geral || {})
+                    .map(([id, data]) => ({ id, ...data }));
+            }
             
         } catch (error) {
             this.planosList = [];

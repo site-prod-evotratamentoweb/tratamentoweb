@@ -237,7 +237,8 @@ export class FuncoesCompartilhadas {
                             telefone: pacienteData.telefone,
                             whatsapp: pacienteData.whatsapp,
                             endereco: pacienteData.endereco,
-                            plano: pacienteData.plano
+                            plano: pacienteData.plano,
+                            plano_individual: pacienteData.plano_individual === true
                         });
                     }
                 } catch (err) {

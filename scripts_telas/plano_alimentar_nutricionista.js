@@ -16,6 +16,7 @@ import {
     updateDoc,
     getDoc,
     setDoc,
+    runTransaction,
     apiAutenticada
 } from '../0_firebase_api_config.js';
 
@@ -117,13 +118,14 @@ export class PlanoAlimentarNutricionista {
         this.userInfo = userInfo;
         this.funcoes = FuncoesCompartilhadas;
         this.pacientesList = (pacientesList || []).filter((paciente) => paciente?.status_ativo_login === true);
+        this.pacientesCarregados = false;
         this.selectedPaciente = null;
         this.organizationConfig = null;
         this.organizationPlanTitles = [];
         this.planosList = [];
         this.planoExpandido = null;
         this.planoEditando = null;
-        this.parametrosPlanoRascunho = { titulo_exibicao: '', meta_calorica: 1800, tipo_dieta: 'comum', dieta_especial_detalhes: '', consistencia_prescrita: '', preparacao_base_derivacao: '', alteracao_derivacao: '', substituicao_derivacao: '' };
+        this.parametrosPlanoRascunho = { titulo_exibicao: '', meta_calorica: 1800 };
         this.periodoDatasRascunho = [];
         this.periodoPlanoEditandoId = null;
         this.alimentosBase = [];
@@ -176,7 +178,7 @@ export class PlanoAlimentarNutricionista {
         if (!this.sctnLinksLoaded) void this.carregarVinculosSctn();
         if (this.selectedPaciente) {
             void this.loadPlanos();
-        } else {
+        } else if (!this.pacientesCarregados) {
             void this.carregarPacientesERestaurar();
         }
     }
@@ -203,17 +205,15 @@ export class PlanoAlimentarNutricionista {
         try {
             const organizationDocument = await getDoc(doc(db, 'config', 'organization'));
             this.organizationConfig = organizationDocument.exists() ? organizationDocument.data() : null;
-            const precisavaCarregar = !this.pacientesList.length;
-            if (!this.pacientesList.length) {
-                this.pacientesList = (await this.funcoes.loadPacientesList(this.userInfo.login))
-                    .filter((paciente) => paciente?.status_ativo_login === true);
-                this.navegador.pacientesList = this.pacientesList;
-            }
+            this.pacientesList = (await this.funcoes.loadPacientesList(this.userInfo.login))
+                .filter((paciente) => paciente?.status_ativo_login === true);
+            this.navegador.pacientesList = this.pacientesList;
+            this.pacientesCarregados = true;
 
             if (this.restaurarPacienteSelecionado()) {
                 await this.loadPlanos();
                 this.render();
-            } else if (precisavaCarregar && this.pacientesList.length) {
+            } else if (this.pacientesList.length || this.organizationConfig?.modo_org === true) {
                 this.render();
             }
         } catch (_error) {}
@@ -226,6 +226,37 @@ export class PlanoAlimentarNutricionista {
 
     isOrganizationPatientSelected() {
         return this.selectedPaciente?.organizationMode === true;
+    }
+
+    isGeneralPlanForPatient() {
+        return this.organizationConfig?.modo_org === true && this.selectedPaciente && !this.isOrganizationPatientSelected() && this.selectedPaciente.plano_individual !== true;
+    }
+
+    async salvarPlanoGeral(id, data) {
+        const ref = doc(db, 'planos_alimentares', this.userInfo.login);
+        await runTransaction(db, async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            const plans = { ...(snapshot.data()?.plano_geral || {}) };
+            if (data === null) delete plans[id];
+            else plans[id] = { ...(plans[id] || {}), ...data };
+            transaction.set(ref, { plano_geral: plans }, { merge: true });
+        });
+    }
+
+    async alterarPlanoIndividual(event) {
+        const patient = this.selectedPaciente;
+        if (!patient || this.isOrganizationPatientSelected() || this.organizationConfig?.modo_org !== true) return;
+        const enabled = event.target.checked;
+        event.target.disabled = true;
+        try {
+            await updateDoc(doc(db, 'logins', patient.login), { plano_individual: enabled });
+            patient.plano_individual = enabled;
+            await this.loadPlanos();
+            this.render();
+        } catch (error) {
+            event.target.checked = !enabled;
+            alert('Não foi possível alterar o tipo de plano.');
+        } finally { event.target.disabled = false; }
     }
 
     renderHTML() {
@@ -255,12 +286,13 @@ export class PlanoAlimentarNutricionista {
                                 </option>
                             `).join('')}
                         </select>
+                        ${this.organizationConfig?.modo_org === true && this.selectedPaciente && !this.isOrganizationPatientSelected() ? `<label style="display:inline-flex;align-items:center;gap:8px;margin:9px 0 0 12px;font-weight:700;color:#1a237e;"><input id="planoIndividualToggle" type="checkbox" ${this.selectedPaciente.plano_individual === true ? 'checked' : ''}> Plano Individual</label><small style="display:block;color:#64748b;margin-top:3px;">${this.selectedPaciente.plano_individual === true ? 'Este paciente usa o próprio plano alimentar.' : 'Este paciente usa o Plano Geral da instituição.'}</small>` : ''}
                     </div>
     
                     ${this.selectedPaciente ? (this.isOrganizationPatientSelected() ? `
                         <div style="margin-bottom: 0;">
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-                                <h3 style="color:#1a237e;margin:0;font-size:20px;line-height:1.2;">📋 Plano alimentar geral da organização</h3>
+                                <h3 style="color:#1a237e;margin:0;font-size:20px;line-height:1.2;">📋 Plano Geral da instituição</h3>
                             </div>
                             <div id="planosContainer" style="max-height:calc(100vh - 240px);overflow-y:auto;overscroll-behavior:contain;padding:0 6px 10px 0;">${this.renderOrganizationPlan()}</div>
                         </div>
@@ -269,7 +301,7 @@ export class PlanoAlimentarNutricionista {
                         <div style="margin-bottom: 0;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                                 <h3 style="color: #1a237e; margin: 0; font-size: 20px; line-height: 1.2;">
-                                    📋 Planos Alimentares
+                                    📋 ${this.isGeneralPlanForPatient() ? 'Plano Geral da instituição' : 'Planos Individuais'}
                                     ${this.planosList.length > 0 ? `<span style="font-size: 14px; color: #64748b;">(${this.planosList.length})</span>` : ''}
                                 </h3>
                             </div>
@@ -297,12 +329,14 @@ export class PlanoAlimentarNutricionista {
                         <span class="fab-icon">☷</span>
                         <span class="fab-text">Lista de Alimentos</span>
                     </button>
-                    ${this.selectedPaciente && !this.isOrganizationPatientSelected() ? `
+                    ${this.selectedPaciente && !this.isGeneralPlanForPatient() ? `
+                    ${!this.isOrganizationPatientSelected() ? `
                     <button id="btnImportarPlano" class="fab-button" title="Importar Plano Alimentar XLSX">
                         <span class="fab-icon">⇧</span>
                         <span class="fab-text">Importar Plano</span>
                     </button>
                     <input id="inputImportarPlano" type="file" accept=".xlsx,.xls" style="display: none;">
+                    ` : ''}
                     <button id="btnNovoPlano" class="fab-button" title="Novo Plano Alimentar">
                         <span class="fab-icon">+</span>
                         <span class="fab-text">Novo Plano Alimentar</span>
@@ -725,7 +759,7 @@ export class PlanoAlimentarNutricionista {
                 <div style="text-align: center; padding: 60px 20px; background: white; border-radius: 16px; border: 2px dashed #e2e8f0;">
                     <span style="font-size: 64px; display: block; margin-bottom: 16px;">📋</span>
                     <h4 style="color: #64748b; margin-bottom: 8px;">Nenhum plano alimentar</h4>
-                    <p style="color: #94a3b8; margin-bottom: 24px;">Clique no botão + para criar o primeiro plano</p>
+                    <p style="color: #94a3b8; margin-bottom: 24px;">${this.isGeneralPlanForPatient() ? 'A instituição ainda não cadastrou o Plano Geral.' : 'Clique no botão + para criar o primeiro plano'}</p>
                 </div>
             `;
         }
@@ -752,7 +786,8 @@ export class PlanoAlimentarNutricionista {
                     <div style="padding: 12px 14px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; flex-wrap: wrap;">
                         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                             ${organizationMode
-                                ? `<span style="background:#e0e7ff;color:#3730a3;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:700;">SOMA DOS ATIVOS</span>`
+                                ? `<span style="background:#e0e7ff;color:#3730a3;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:700;">PLANO GERAL</span>`
+                                : this.isGeneralPlanForPatient() ? `<span style="background:#e0e7ff;color:#3730a3;padding:5px 12px;border-radius:20px;font-size:13px;font-weight:700;">PLANO GERAL</span>`
                                 : (planoAtual ? `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', false)" title="Marcar este plano como fora de uso" aria-label="Marcar como fora de uso" style="background:#22c55e;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">EM USO</button>` : `<button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.planoAlimentarInstance.definirPlanoAtual('${plano.id}', true)" title="Marcar este plano como em uso" aria-label="Marcar como em uso" style="background:#64748b;color:white;padding:5px 12px;border:0;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;">Marcar em uso</button>`)}
                             
                             ${this.renderTituloPeriodoPlano(plano)}
@@ -765,6 +800,8 @@ export class PlanoAlimentarNutricionista {
                                 </span>
                             ` : ''}
                             ${organizationMode ? `
+                                <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#2563eb;color:white;border:0;border-radius:8px;cursor:pointer;">Editar</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.excluirPlano('${plano.id}')" style="height:34px;padding:0 11px;background:#b91c1c;color:white;border:0;border-radius:8px;cursor:pointer;">Remover</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'simplificado')" title="Exibir o cardápio simplificado da instituição" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Exibir Plano Simplificado</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'tecnico')" title="Exibir o plano técnico agregado da instituição" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Plano Técnico</button>
 
@@ -787,8 +824,8 @@ export class PlanoAlimentarNutricionista {
             return `<div class="empty-state" style="text-align:center;padding:60px;background:white;border-radius:1rem;">
                 ${normativeNote}
                 <span style="font-size:48px;opacity:.5;">📋</span>
-                <h3 style="margin-top:16px;">Nenhum plano atual para somar</h3>
-                <p style="color:#64748b;">Somente os planos atuais dos logins ativos entram na visão institucional.</p>
+                <h3 style="margin-top:16px;">Nenhum Plano Geral cadastrado</h3>
+                <p style="color:#64748b;">Use Novo Plano Alimentar para criar o primeiro cardápio institucional.</p>
             </div>`;
         }
         return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('semanal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#0f766e;color:white;font-weight:700;cursor:pointer;">Cardápio Semanal</button><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('ficha-tecnica-mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal Técnico</button><button type="button" onclick="window.planoAlimentarInstance.abrirDistribuicaoMensalOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal de Distribuição</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaCiclosOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha T\u00e9cnica por tipo de card\u00e1pio C1/C10</button><small style="align-self:center;color:#64748b;">Visualização e impressão institucional</small></div>${this.renderPlanosList()}`;
@@ -849,7 +886,7 @@ export class PlanoAlimentarNutricionista {
         if (!windowRef) return alert('Permita pop-ups para abrir o cardápio institucional.');
         windowRef.document.open();
         windowRef.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${calendarTitle} &middot; ${organization}</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}.page{max-width:1400px;margin:auto;background:white;padding:14px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1a237e;padding-bottom:8px}.top h1{margin:0;color:#1a237e;font-size:20px}.controls{display:flex;align-items:center;gap:8px;margin:12px 0}.controls label{display:flex;align-items:center;gap:6px;font-weight:700;color:#334155}.controls input{padding:6px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}.controls button{padding:8px 12px;border:0;border-radius:6px;background:#1a237e;color:white;font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.dow{padding:5px;text-align:center;background:#eef2ff;color:#1a237e;font-weight:700}.day{min-height:98px;border:1px solid #cbd5e1;padding:5px;overflow:hidden}.day h2{display:flex;justify-content:space-between;gap:4px;margin:0 0 4px;color:#1a237e;font-size:12px}.cycle{font-size:9px;color:#64748b}.meal{margin:3px 0;font-size:9px;line-height:1.2}.meal strong{display:block;color:#334155}.meal div{white-space:pre-wrap}.empty{color:#94a3b8;font-style:italic;font-size:9px}.weekly-table{width:100%;border-collapse:collapse}.weekly-table th,.weekly-table td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}.weekly-table th{background:#eef2ff;color:#1a237e}.weekly-table .meal{font-size:9px}.weekly-table .meal strong{display:inline;margin-right:4px}.actions{margin-left:auto}.empty-note{padding:12px;border:1px solid #fecaca;background:#fff1f2;border-radius:8px;color:#9f1239}.month-page{height:190mm;display:flex;flex-direction:column;gap:0;margin:0 0 16px;padding:5mm;background:white;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.month-top{display:grid;grid-template-columns:18mm minmax(0,1fr) 52mm;gap:3mm;align-items:center;border-bottom:1.5px solid #1a237e;padding-bottom:1mm}.month-top .brand{width:16mm;height:11mm;object-fit:contain;object-position:left center}.month-heading h1{margin:0;color:#1a237e;text-align:center;font-size:12pt}.month-period{margin-top:1px;text-align:center;color:#475569;font-size:8pt}.month-period strong{margin-left:3mm;color:#1a237e;font-weight:700}.institution-block{text-align:right}.month-top .institution{display:block;text-align:right;font-size:9pt;color:#1a237e}.month-top .page-number{padding-top:.5mm;font-size:8pt}.weekdays,.month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}.month-days{flex:1;min-height:0}.month-page .day{min-height:0;padding:1mm;overflow:hidden}.month-page .day:not(.blank){border-top:0}.month-days .day:not(.blank)+.day:not(.blank){border-left:0}.month-page .day h2{font-size:11pt}.month-page .meal{width:100%;min-width:0;box-sizing:border-box;font-size:${technical ? '7pt' : '7.5pt'};line-height:${technical ? '1.05' : '1.12'};margin:${technical ? '.5mm' : '1.2mm'} 0}.month-page .meal strong{font-size:${technical ? '7pt' : '7.5pt'};font-weight:700}.month-page .meal.technical-shaded{background:#e2e8f0;padding:.5mm;border-radius:.5mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}.month-page .meal>div{width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}.technical-item{width:100%;box-sizing:border-box;margin:1mm 0;padding-left:0;border-left:0;overflow-wrap:anywhere}.technical-item>span,.technical-item>small{display:inline}.technical-item>small{display:inline!important;margin-left:1mm;color:#475569;font-size:6.3pt;overflow-wrap:anywhere}.technical-item .quantity-unit{white-space:nowrap}.tech-meal{border-top:.2mm solid #94a3b8;padding-top:.35mm}.ingredients{margin:.2mm 0}.ingredient{font-size:4pt;line-height:1.04}.ingredient strong{display:block}.ingredient span{display:block}.ingredient input{width:7mm;height:2mm;min-height:0;padding:0;border:0;border-bottom:.1mm solid #64748b;font-size:3.5pt}.tech-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 .5mm;font-size:3.8pt;line-height:1.04}.tech-fields label{display:block;font-size:3.8pt;font-weight:400}.tech-fields input{width:10mm;height:2mm;min-height:0;padding:0;border:0;border-bottom:.1mm solid #64748b;font-size:3.5pt}.nutrition{font-size:3.8pt;line-height:1.04}.prep,.presentation,.equipment{display:block;font-size:3.8pt;line-height:1.04;min-height:2mm}.tech-meal textarea{display:block;width:100%;height:3mm;min-height:2mm;padding:0;border:0;border-bottom:.1mm solid #64748b;font:inherit;resize:none}.tech-responsibility{margin-top:auto;padding-top:.8mm;border-top:.2mm solid #94a3b8;font-size:5pt;line-height:1.1}.prep,.presentation,.equipment{font-size:3.8pt;line-height:1.04;min-height:2mm}.technical-label{color:#475569}.technical-page{height:190mm;display:flex;flex-direction:column;break-after:page;page-break-after:always;margin:0 0 4mm;padding:5mm;background:white}.technical-page:last-child{break-after:auto;page-break-after:auto}.tech-table{width:100%;height:100%;table-layout:fixed;border-collapse:collapse;font-size:5pt;line-height:1.1}.tech-table th,.tech-table td{border:.2mm solid #94a3b8;padding:.7mm;vertical-align:top;text-align:left}.tech-table thead th{background:#eef2ff;color:#1a237e;font-size:5pt}.tech-table .tech-date{width:18mm;text-align:center}.tech-table .tech-prep{width:67mm}.tech-table .tech-legend{font-size:4.5pt;font-weight:400;color:#334155}.tech-food-group{margin:0 0 .5mm}.tech-food-group strong{color:#1a237e}.tech-prep textarea{display:block;width:100%;height:100%;min-height:20mm;padding:.5mm;border:0;border-bottom:.2mm solid #64748b;font:inherit;line-height:1.3;resize:none}.tech-signature{margin-top:1mm;padding-top:.8mm;border-top:.2mm solid #94a3b8;font-size:5pt}@media print{.technical-page{height:194mm;margin:0;padding:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.technical-page:last-child{break-after:auto;page-break-after:auto}.tech-table{height:auto;flex:1}.tech-table tr{break-inside:avoid;page-break-inside:avoid}}.technical-page{height:190mm;display:flex;flex-direction:column;break-after:page;page-break-after:always;margin:0 0 4mm;padding:4mm;background:#fff}.technical-page:last-child{break-after:auto;page-break-after:auto}.technical-page .tech-month-top{grid-template-columns:20mm minmax(0,1fr) 54mm;gap:3mm;align-items:center;padding:2mm 2mm 2.5mm;background:var(--week-tint);border-bottom:2mm solid var(--week-color)}.technical-page .month-heading h1{color:var(--week-color);font-size:15pt}.technical-page .month-top .institution{color:var(--week-color)}.technical-page .tech-week-label{display:inline-block;margin-top:1.2mm;padding:1mm 2mm;background:var(--week-color);color:white;border-radius:1mm;font-size:10pt;font-weight:700}.technical-page .month-period{font-size:8pt}.tech-table{width:100%;height:auto;flex:1;table-layout:fixed;border-collapse:collapse;font-size:7pt;line-height:1.2}.tech-table th,.tech-table td{border:.25mm solid #64748b;padding:1.3mm;vertical-align:top;text-align:left;overflow-wrap:anywhere}.tech-table thead th{background:#edf1f7;color:#172554;font-size:8pt}.tech-table .tech-date{width:20mm;text-align:center;font-size:8pt}.tech-table .tech-date span{display:inline-block;margin-top:1mm;padding:.5mm 1mm;border-radius:1mm;background:#eef2f7}.tech-table .tech-prep{width:62mm;white-space:pre-wrap;font-size:7pt;line-height:1.28}.tech-table .tech-legend{font-size:6.5pt;font-weight:400;color:#334155}.tech-meal{margin:0 0 1.2mm}.tech-meal>b{display:block;color:#1e3a8a;font-size:7.2pt}.tech-food{margin:.7mm 0;padding-left:1.5mm;border-left:.5mm solid #cbd5e1}.tech-food b,.tech-food span{display:block}.tech-signature{margin-top:1.5mm;padding-top:1mm;border-top:.25mm solid #64748b;font-size:7pt}@media print{.technical-page{height:190mm;margin:0;padding:2mm;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always;overflow:visible}.technical-page .tech-table tr{break-inside:avoid;page-break-inside:avoid}.technical-page .tech-table th,.technical-page .tech-table td{padding:1mm}.technical-page .tech-month-top{padding:1.5mm 2mm 2mm}.technical-page .tech-week-label{-webkit-print-color-adjust:exact;print-color-adjust:exact}.technical-page .tech-month-top{print-color-adjust:exact;-webkit-print-color-adjust:exact}}.month-page .blank{border:0;background:white}.page-number{text-align:right;font-size:9pt;color:#475569;padding-top:1mm}.month-page.has-special .month-days{flex:0 0 94mm}.special-panel{margin-top:2mm;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:0 3mm;flex:1;min-height:28mm;max-height:56mm;overflow:hidden;padding:2mm 3mm;background:#f4a08d;border:1px solid #df816f;border-radius:2mm}.special-panel h2{grid-column:1/-1;margin:0 0 1mm;color:#7f1d1d;font-size:10pt}.special-entry{margin:1mm 0;color:#431407;font-size:7.5pt;line-height:1.15}.special-entry strong{display:block}.special-entry span{font-weight:700}.weekdays .dow{display:flex;align-items:center;justify-content:space-between;gap:.5mm;padding:0 .5mm;text-align:left;font-size:7.5pt;white-space:nowrap}.weekdays .dow.has-date{border:1px solid #64748b;border-radius:1mm}.weekdays .dow small.cycle{display:inline-block;padding:0 .7mm;border:1px solid #64748b;border-radius:1.2mm;color:#334155;line-height:1.15}.weekdays .dow strong{font-size:9pt;color:#1a237e}.weekdays .dow small{font-size:7pt}@media screen{body{padding:12px}.page{box-shadow:0 3px 20px #0002}}@media print{body{background:white}.page{padding:0}.weekdays{margin:0;padding:0}.weekdays .dow.has-date{border:1px solid #475569!important;border-radius:1mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}.weekdays .dow small.cycle{border:1px solid #475569;border-radius:1.2mm}.controls{display:none}.day{min-height:95px}.grid{gap:3px}.monthly-view{padding:0}.monthly-view .screen-top,.monthly-view #rangeTitle{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always;overflow:hidden}.month-page.has-special .month-days{flex-basis:94mm}.month-page .day{min-height:0}.weekly-view{padding:0}}</style></head><body><main class="page ${weekly ? 'weekly-view' : 'monthly-view'}"><header class="top screen-top"><h1>${calendarTitle}</h1><strong>${organization}</strong></header><div class="controls">${weekly ? `<label>Semana de <input id="weekStart" type="date" value="${localDate(monday)}"></label>` : `<label>Mês <input id="monthChoice" type="month" value="${defaultMonth}"></label>`}<button id="printCalendar" class="actions" type="button">Imprimir / PDF</button></div><h2 id="rangeTitle" style="margin:0 0 8px;color:#334155;font-size:14px;"></h2><div id="calendar"></div></main><script>
-const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]));const menuForDate=(date,cycle)=>{const menu=byCycle.get(cycle);if(!menu)return null;const dateKey=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');const hasPeriod=menu.periodDates.length||menu.periodRanges.length;if(!hasPeriod)return menu;if(menu.periodDates.includes(dateKey))return menu;return menu.periodRanges.some(range=>(!range.start||dateKey>=range.start)&&(!range.end||dateKey<=range.end))?menu:null};const technical=${technical};const mode=${JSON.stringify(weekly ? 'semanal' : 'mensal')};const logo=${JSON.stringify(`${window.location.origin}/imagens/logo.png`)};const org=${JSON.stringify(organization)};const calendar=document.getElementById('calendar');const rangeTitle=document.getElementById('rangeTitle');const pad=n=>String(n).padStart(2,'0');const cycleFor=date=>((date.getDate()-1)%10)+1;const dateLabel=date=>date.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});const mealHtml=(menu,cycle)=>{if(!menu)return '<span class=\"empty\">Card&aacute;pio C'+cycle+' n&atilde;o cadastrado</span>';return menu.meals.filter(meal=>technical?meal.details.length||meal.lines.length:meal.lines.length).map((meal,index)=>{const contents=technical?(meal.details.length?meal.details.map(item=>'<div class=\"technical-item\"><span>'+item.name+'</span><small>'+item.quantity.replace(/(\([^()]*\))/g, '<span class="quantity-unit">$1</span>')+'</small></div>').join(''):meal.lines.join('<br>')):meal.lines.join('<br>');return '<div class=\"meal'+(technical&&index%2===1?' technical-shaded':'')+'\"><strong>'+meal.title+'</strong><div>'+contents+'</div></div>'}).join('')||'<span class=\"empty\">Sem refei&ccedil;&otilde;es cadastradas</span>'};const specialDayRows=(menu,date,cycle)=>{if(!menu?.specialPatients?.length)return '';const dateKey=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');const groups=new Map();for(const patient of menu.specialPatients){const hasPatientPeriod=patient.periodDates.length||patient.periodStart||patient.periodEnd;if(hasPatientPeriod&&!patient.periodDates.includes(dateKey)&&!(patient.periodStart&&dateKey>=patient.periodStart&&(!patient.periodEnd||dateKey<=patient.periodEnd))&&!(patient.periodEnd&&!patient.periodStart&&dateKey<=patient.periodEnd))continue;for(const meal of patient.meals){if(!meal.foods.length)continue;const foods=groups.get(meal.title)||[];foods.push(...meal.foods);groups.set(meal.title,foods)}}const meals=[...groups].map(([title,foods])=>title+': '+[...new Set(foods)].join(', '));if(!meals.length)return '';return '<article class=\"special-entry\"><strong>'+dateLabel(date)+' \\u00b7 C'+cycle+' \\u00b7 Dieta especial</strong><div>'+meals.join(' \\u00b7 ')+'</div></article>'};const specialPanel=rows=>rows?'<section class=\"special-panel\"><h2>Alimentos da dieta especial</h2>'+rows+'</section>':'';function renderTechnicalMonth(){const value=document.getElementById('monthChoice').value;const [year,month]=value.split('-').map(Number);if(!year||!month)return;const first=new Date(year,month-1,1);const count=new Date(year,month,0).getDate();const monthName=first.toLocaleDateString('pt-BR',{month:'long'});const periodTitle='01 a '+pad(count)+' de '+monthName.charAt(0).toUpperCase()+monthName.slice(1)+' de '+year;const offset=(first.getDay()+6)%7;const weekCount=Math.ceil((offset+count)/7);const weekdays=['Segunda-feira','Ter\\u00e7a-feira','Quarta-feira','Quinta-feira','Sexta-feira','S\\u00e1bado','Domingo'];const colors=[['#166534','#eaf5ec'],['#1d4ed8','#eaf1ff'],['#9a3412','#fff0e7'],['#7e22ce','#f5edff'],['#be123c','#fff0f2']];const weeks=[];for(let week=0;week<weekCount;week++){const firstDay=1-offset+week*7;const rows=[];for(let column=0;column<7;column++){const day=firstDay+column;if(day<1||day>count)continue;const date=new Date(year,month-1,day);const cycle=cycleFor(date);const menu=menuForDate(date,cycle);const foodHtml=menu?menu.meals.filter(meal=>meal.details.length||meal.lines.length).map(meal=>{const items=meal.details.length?meal.details.map(item=>'<div class="tech-food"><b>'+item.name+'</b><span>Quantidade: '+item.quantity+' &nbsp;|&nbsp; PL: '+item.grams+' g</span><span>Energia: '+item.kcal+' kcal &nbsp;|&nbsp; Prote&iacute;nas: '+item.protein+' g &nbsp;|&nbsp; Lip&iacute;dios: '+item.fat+' g</span><span>Carboidratos: '+item.carbs+' g &nbsp;|&nbsp; Fibras: '+item.fiber+' g &nbsp;|&nbsp; S&oacute;dio: '+item.sodium+' mg</span></div>').join(''):'<div class="tech-food">'+meal.lines.join('; ')+'</div>';return '<div class="tech-meal"><b>'+meal.title+'</b>'+items+'</div>'}).join(''):'<span class="empty">Ciclo C'+cycle+' sem plano cadastrado</span>';const prep=menu?menu.meals.map(meal=>meal.title+': '+(meal.preparation||'Modo de preparo n&atilde;o cadastrado.')).join('\\n'):'Ciclo sem plano cadastrado';const foodText=menu?menu.meals.map(meal=>meal.title+' '+meal.details.map(item=>item.name+' '+item.quantity+' '+item.grams+' '+item.kcal+' '+item.protein+' '+item.fat+' '+item.carbs+' '+item.fiber+' '+item.sodium).join(' ')).join(' '):'';const estimated=Math.max(19,Math.ceil(foodText.length/120)*3+(menu?menu.meals.length*3:0),Math.ceil(prep.length/48)*3+(menu?menu.meals.length*3:0));rows.push({day:day,column:column,cycle:cycle,foods:foodHtml,prep:prep,estimated:estimated})}const total=rows.reduce((sum,row)=>sum+row.estimated,0);let groups=[rows];if(total>145&&rows.length>1){let best=1,bestDiff=Infinity;for(let i=1;i<rows.length;i++){const left=rows.slice(0,i).reduce((n,r)=>n+r.estimated,0);const right=total-left;const diff=Math.abs(left-right);if(diff<bestDiff){best=i;bestDiff=diff}}groups=[rows.slice(0,best),rows.slice(best)]}weeks.push({week:week,firstDay:firstDay,lastDay:firstDay+6,groups:groups,color:colors[week%colors.length]})}const totalPages=weeks.reduce((n,w)=>n+w.groups.length,0);const pages=[];let pageNumber=0;for(const entry of weeks){const weekStart=pad(Math.max(1,entry.firstDay));const weekEnd=pad(Math.min(count,entry.lastDay));entry.groups.forEach((group,part)=>{pageNumber++;const rowsHtml=group.map(row=>'<tr><th class="tech-date">'+pad(row.day)+'<br>'+weekdays[row.column]+'<br><span>C'+row.cycle+'</span></th><td class="tech-foods">'+row.foods+'</td><td class="tech-prep">'+row.prep+'</td></tr>').join('');const color=entry.color;pages.push('<section class="technical-page"><header class="month-top tech-month-top" style="--week-color:'+color[0]+';--week-tint:'+color[1]+'"><img class="brand" src="'+logo+'" alt="TratamentoWeb"><div class="month-heading"><h1>Ficha T&eacute;cnica Mensal</h1><div class="month-period">Per&iacute;odo: '+periodTitle+'</div><div class="tech-week-label">Semana '+(entry.week+1)+' &middot; '+weekStart+' a '+weekEnd+' de '+monthName+(entry.groups.length>1?' &middot; folha '+(part+1)+' de '+entry.groups.length:'')+'</div></div><div class="institution-block"><strong class="institution">Institui&ccedil;&atilde;o: '+org+'</strong><div class="page-number">P&aacute;gina '+pageNumber+' de '+totalPages+'</div></div></header><table class="tech-table"><thead><tr><th class="tech-date">Dia / ciclo</th><th>Alimentos e composi&ccedil;&atilde;o nutricional</th><th class="tech-prep">Modo de preparo</th></tr><tr><th></th><th class="tech-legend">Por alimento: quantidade per capita, peso l&iacute;quido, energia, prote&iacute;nas, lip&iacute;dios, carboidratos, fibras e s&oacute;dio.</th><th></th></tr></thead><tbody>'+rowsHtml+'</tbody></table><footer class="tech-signature">Nutricionista respons&aacute;vel: ____________________________ &nbsp; CRN: __________ &nbsp; Revis&atilde;o: ____/____/______</footer></section>')})}calendar.innerHTML=pages.join('')};function render(){if(mode==='semanal'){const chosen=new Date(document.getElementById('weekStart').value+'T12:00:00');if(Number.isNaN(chosen.getTime()))return;const start=new Date(chosen.getFullYear(),chosen.getMonth(),chosen.getDate());start.setDate(start.getDate()-((start.getDay()+6)%7));const days=Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const cycle=cycleFor(d);const menu=menuForDate(d,cycle);return {d,cycle,menu}});const end=new Date(days[6].d);rangeTitle.textContent='Semana de '+days[0].d.toLocaleDateString('pt-BR')+' a '+end.toLocaleDateString('pt-BR');const rows=days.map(({d,cycle,menu})=>specialDayRows(menu,d,cycle)).filter(Boolean).join('');calendar.innerHTML='<table class="weekly-table"><thead><tr><th>Dia / Cardapio</th><th>Refeicoes</th></tr></thead><tbody>'+days.map(({d,cycle,menu})=>'<tr><th>'+dateLabel(d)+'<br><span class="cycle">C'+cycle+(menu?' \u00b7 '+menu.title:' \u00b7 fora do per\u00edodo')+'</span></th><td>'+mealHtml(menu,cycle)+'</td></tr>').join('')+'</tbody></table>'+specialPanel(rows);return}const value=document.getElementById('monthChoice').value;const [year,month]=value.split('-').map(Number);if(!year||!month)return;const first=new Date(year,month-1,1);const count=new Date(year,month,0).getDate();const monthName=first.toLocaleDateString('pt-BR',{month:'long'});const periodTitle='01 \u00e0 '+pad(count)+' de '+monthName.charAt(0).toUpperCase()+monthName.slice(1)+' de '+year;rangeTitle.textContent=(technical?'Card\u00e1pio Mensal T\u00e9cnico: ':'Card\u00e1pio Mensal: ')+periodTitle;const offset=(first.getDay()+6)%7;const weekCount=Math.ceil((offset+count)/7);const weekdays=['Segunda-feira','Ter\u00e7a-feira','Quarta-feira','Quinta-feira','Sexta-feira','S\u00e1bado','Domingo'];const pages=[];for(let week=0;week<weekCount;week++){const firstDay=1-offset+week*7;const cells=[];const weekdayHeaders=[];const specialRows=[];for(let column=0;column<7;column++){const day=firstDay+column;if(day<1||day>count){weekdayHeaders.push('<div class="dow"><span>'+weekdays[column]+'</span></div>');cells.push('<div class="day blank"></div>');continue}const date=new Date(year,month-1,day);const cycle=cycleFor(date);const menu=menuForDate(date,cycle);weekdayHeaders.push('<div class="dow has-date"><strong>'+pad(day)+'</strong><span>'+weekdays[column]+'</span><small class="cycle">C'+cycle+'</small></div>');cells.push('<section class="day">'+mealHtml(menu,cycle)+'</section>');const special=specialDayRows(menu,date,cycle);if(special)specialRows.push(special)}const specialHtml=specialRows.join('');pages.push('<section class="month-page'+(specialHtml?' has-special':'')+'"><header class="month-top"><img class="brand" src="'+logo+'" alt="Tratamento Web"><div class="month-heading"><h1>'+(technical?'Card\u00e1pio Mensal T\u00e9cnico':'Card\u00e1pio Mensal')+'</h1><div class="month-period">Per\u00edodo: '+periodTitle+' <strong>'+(week+1)+'\u00aa semana \u00b7 '+pad(Math.max(1,firstDay))+' a '+pad(Math.min(count,firstDay+6))+' de '+monthName+'</strong></div></div><div class="institution-block"><strong class="institution">Institui\u00e7\u00e3o: '+org+'</strong><div class="page-number">P\u00e1gina '+(week+1)+' de '+weekCount+'</div></div></header><div class="weekdays">'+weekdayHeaders.join('')+'</div><div class="month-days">'+cells.join('')+'</div>'+specialPanel(specialHtml)+'</section>')}calendar.innerHTML=pages.join('')}document.getElementById('printCalendar').addEventListener('click',()=>window.print());document.getElementById('weekStart')?.addEventListener('change',render);document.getElementById('monthChoice')?.addEventListener('change',render);render();
+const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]));const menuForDate=(date,cycle)=>{const menu=byCycle.get(cycle);if(!menu)return null;const dateKey=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');const hasPeriod=menu.periodDates.length||menu.periodRanges.length;if(!hasPeriod)return menu;if(menu.periodDates.includes(dateKey))return menu;return menu.periodRanges.some(range=>(!range.start||dateKey>=range.start)&&(!range.end||dateKey<=range.end))?menu:null};const technical=${technical};const mode=${JSON.stringify(weekly ? 'semanal' : 'mensal')};const logo=${JSON.stringify(`${window.location.origin}/imagens/logo.png`)};const org=${JSON.stringify(organization)};const calendar=document.getElementById('calendar');const rangeTitle=document.getElementById('rangeTitle');const pad=n=>String(n).padStart(2,'0');const cycleFor=date=>((date.getDate()-1)%10)+1;const dateLabel=date=>date.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});const mealHtml=(menu,cycle)=>{if(!menu)return '<span class=\"empty\">Card&aacute;pio C'+cycle+' n&atilde;o cadastrado</span>';return menu.meals.filter(meal=>technical?meal.details.length||meal.lines.length:meal.lines.length).map((meal,index)=>{const contents=technical?(meal.details.length?meal.details.map(item=>'<div class=\"technical-item\"><span>'+item.name+'</span><small>'+item.quantity.replace(/(\([^()]*\))/g, '<span class="quantity-unit">$1</span>')+'</small></div>').join(''):meal.lines.join('<br>')):meal.lines.join('<br>');return '<div class=\"meal'+(technical&&index%2===1?' technical-shaded':'')+'\"><strong>'+meal.title+'</strong><div>'+contents+'</div></div>'}).join('')||'<span class=\"empty\">Sem refei&ccedil;&otilde;es cadastradas</span>'};function renderTechnicalMonth(){const value=document.getElementById('monthChoice').value;const [year,month]=value.split('-').map(Number);if(!year||!month)return;const first=new Date(year,month-1,1);const count=new Date(year,month,0).getDate();const monthName=first.toLocaleDateString('pt-BR',{month:'long'});const periodTitle='01 a '+pad(count)+' de '+monthName.charAt(0).toUpperCase()+monthName.slice(1)+' de '+year;const offset=(first.getDay()+6)%7;const weekCount=Math.ceil((offset+count)/7);const weekdays=['Segunda-feira','Ter\\u00e7a-feira','Quarta-feira','Quinta-feira','Sexta-feira','S\\u00e1bado','Domingo'];const colors=[['#166534','#eaf5ec'],['#1d4ed8','#eaf1ff'],['#9a3412','#fff0e7'],['#7e22ce','#f5edff'],['#be123c','#fff0f2']];const weeks=[];for(let week=0;week<weekCount;week++){const firstDay=1-offset+week*7;const rows=[];for(let column=0;column<7;column++){const day=firstDay+column;if(day<1||day>count)continue;const date=new Date(year,month-1,day);const cycle=cycleFor(date);const menu=menuForDate(date,cycle);const foodHtml=menu?menu.meals.filter(meal=>meal.details.length||meal.lines.length).map(meal=>{const items=meal.details.length?meal.details.map(item=>'<div class="tech-food"><b>'+item.name+'</b><span>Quantidade: '+item.quantity+' &nbsp;|&nbsp; PL: '+item.grams+' g</span><span>Energia: '+item.kcal+' kcal &nbsp;|&nbsp; Prote&iacute;nas: '+item.protein+' g &nbsp;|&nbsp; Lip&iacute;dios: '+item.fat+' g</span><span>Carboidratos: '+item.carbs+' g &nbsp;|&nbsp; Fibras: '+item.fiber+' g &nbsp;|&nbsp; S&oacute;dio: '+item.sodium+' mg</span></div>').join(''):'<div class="tech-food">'+meal.lines.join('; ')+'</div>';return '<div class="tech-meal"><b>'+meal.title+'</b>'+items+'</div>'}).join(''):'<span class="empty">Ciclo C'+cycle+' sem plano cadastrado</span>';const prep=menu?menu.meals.map(meal=>meal.title+': '+(meal.preparation||'Modo de preparo n&atilde;o cadastrado.')).join('\\n'):'Ciclo sem plano cadastrado';const foodText=menu?menu.meals.map(meal=>meal.title+' '+meal.details.map(item=>item.name+' '+item.quantity+' '+item.grams+' '+item.kcal+' '+item.protein+' '+item.fat+' '+item.carbs+' '+item.fiber+' '+item.sodium).join(' ')).join(' '):'';const estimated=Math.max(19,Math.ceil(foodText.length/120)*3+(menu?menu.meals.length*3:0),Math.ceil(prep.length/48)*3+(menu?menu.meals.length*3:0));rows.push({day:day,column:column,cycle:cycle,foods:foodHtml,prep:prep,estimated:estimated})}const total=rows.reduce((sum,row)=>sum+row.estimated,0);let groups=[rows];if(total>145&&rows.length>1){let best=1,bestDiff=Infinity;for(let i=1;i<rows.length;i++){const left=rows.slice(0,i).reduce((n,r)=>n+r.estimated,0);const right=total-left;const diff=Math.abs(left-right);if(diff<bestDiff){best=i;bestDiff=diff}}groups=[rows.slice(0,best),rows.slice(best)]}weeks.push({week:week,firstDay:firstDay,lastDay:firstDay+6,groups:groups,color:colors[week%colors.length]})}const totalPages=weeks.reduce((n,w)=>n+w.groups.length,0);const pages=[];let pageNumber=0;for(const entry of weeks){const weekStart=pad(Math.max(1,entry.firstDay));const weekEnd=pad(Math.min(count,entry.lastDay));entry.groups.forEach((group,part)=>{pageNumber++;const rowsHtml=group.map(row=>'<tr><th class="tech-date">'+pad(row.day)+'<br>'+weekdays[row.column]+'<br><span>C'+row.cycle+'</span></th><td class="tech-foods">'+row.foods+'</td><td class="tech-prep">'+row.prep+'</td></tr>').join('');const color=entry.color;pages.push('<section class="technical-page"><header class="month-top tech-month-top" style="--week-color:'+color[0]+';--week-tint:'+color[1]+'"><img class="brand" src="'+logo+'" alt="TratamentoWeb"><div class="month-heading"><h1>Ficha T&eacute;cnica Mensal</h1><div class="month-period">Per&iacute;odo: '+periodTitle+'</div><div class="tech-week-label">Semana '+(entry.week+1)+' &middot; '+weekStart+' a '+weekEnd+' de '+monthName+(entry.groups.length>1?' &middot; folha '+(part+1)+' de '+entry.groups.length:'')+'</div></div><div class="institution-block"><strong class="institution">Institui&ccedil;&atilde;o: '+org+'</strong><div class="page-number">P&aacute;gina '+pageNumber+' de '+totalPages+'</div></div></header><table class="tech-table"><thead><tr><th class="tech-date">Dia / ciclo</th><th>Alimentos e composi&ccedil;&atilde;o nutricional</th><th class="tech-prep">Modo de preparo</th></tr><tr><th></th><th class="tech-legend">Por alimento: quantidade per capita, peso l&iacute;quido, energia, prote&iacute;nas, lip&iacute;dios, carboidratos, fibras e s&oacute;dio.</th><th></th></tr></thead><tbody>'+rowsHtml+'</tbody></table><footer class="tech-signature">Nutricionista respons&aacute;vel: ____________________________ &nbsp; CRN: __________ &nbsp; Revis&atilde;o: ____/____/______</footer></section>')})}calendar.innerHTML=pages.join('')};function render(){if(mode==='semanal'){const chosen=new Date(document.getElementById('weekStart').value+'T12:00:00');if(Number.isNaN(chosen.getTime()))return;const start=new Date(chosen.getFullYear(),chosen.getMonth(),chosen.getDate());start.setDate(start.getDate()-((start.getDay()+6)%7));const days=Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const cycle=cycleFor(d);const menu=menuForDate(d,cycle);return {d,cycle,menu}});const end=new Date(days[6].d);rangeTitle.textContent='Semana de '+days[0].d.toLocaleDateString('pt-BR')+' a '+end.toLocaleDateString('pt-BR');const rows=days.map(({d,cycle,menu})=>specialDayRows(menu,d,cycle)).filter(Boolean).join('');calendar.innerHTML='<table class="weekly-table"><thead><tr><th>Dia / Cardapio</th><th>Refeicoes</th></tr></thead><tbody>'+days.map(({d,cycle,menu})=>'<tr><th>'+dateLabel(d)+'<br><span class="cycle">C'+cycle+(menu?' \u00b7 '+menu.title:' \u00b7 fora do per\u00edodo')+'</span></th><td>'+mealHtml(menu,cycle)+'</td></tr>').join('')+'</tbody></table>'+specialPanel(rows);return}const value=document.getElementById('monthChoice').value;const [year,month]=value.split('-').map(Number);if(!year||!month)return;const first=new Date(year,month-1,1);const count=new Date(year,month,0).getDate();const monthName=first.toLocaleDateString('pt-BR',{month:'long'});const periodTitle='01 \u00e0 '+pad(count)+' de '+monthName.charAt(0).toUpperCase()+monthName.slice(1)+' de '+year;rangeTitle.textContent=(technical?'Card\u00e1pio Mensal T\u00e9cnico: ':'Card\u00e1pio Mensal: ')+periodTitle;const offset=(first.getDay()+6)%7;const weekCount=Math.ceil((offset+count)/7);const weekdays=['Segunda-feira','Ter\u00e7a-feira','Quarta-feira','Quinta-feira','Sexta-feira','S\u00e1bado','Domingo'];const pages=[];for(let week=0;week<weekCount;week++){const firstDay=1-offset+week*7;const cells=[];const weekdayHeaders=[];for(let column=0;column<7;column++){const day=firstDay+column;if(day<1||day>count){weekdayHeaders.push('<div class="dow"><span>'+weekdays[column]+'</span></div>');cells.push('<div class="day blank"></div>');continue}const date=new Date(year,month-1,day);const cycle=cycleFor(date);const menu=menuForDate(date,cycle);weekdayHeaders.push('<div class="dow has-date"><strong>'+pad(day)+'</strong><span>'+weekdays[column]+'</span><small class="cycle">C'+cycle+'</small></div>');cells.push('<section class="day">'+mealHtml(menu,cycle)+'</section>');}pages.push('<section class="month-page'+''+'"><header class="month-top"><img class="brand" src="'+logo+'" alt="Tratamento Web"><div class="month-heading"><h1>'+(technical?'Card\u00e1pio Mensal T\u00e9cnico':'Card\u00e1pio Mensal')+'</h1><div class="month-period">Per\u00edodo: '+periodTitle+' <strong>'+(week+1)+'\u00aa semana \u00b7 '+pad(Math.max(1,firstDay))+' a '+pad(Math.min(count,firstDay+6))+' de '+monthName+'</strong></div></div><div class="institution-block"><strong class="institution">Institui\u00e7\u00e3o: '+org+'</strong><div class="page-number">P\u00e1gina '+(week+1)+' de '+weekCount+'</div></div></header><div class="weekdays">'+weekdayHeaders.join('')+'</div><div class="month-days">'+cells.join('')+'</div>'+'</section>')}calendar.innerHTML=pages.join('')}document.getElementById('printCalendar').addEventListener('click',()=>window.print());document.getElementById('weekStart')?.addEventListener('change',render);document.getElementById('monthChoice')?.addEventListener('change',render);render();
 <\/script></body></html>`);
         windowRef.document.close();
     }
@@ -1340,7 +1377,7 @@ loadSavedMonth();
         const itemTextMaxHeight = emModal ? '36px' : '26px';
         const optionWidth = emModal ? '42px' : '34px';
         const buttonSize = emModal ? '32px' : '24px';
-        const organizationMode = this.isOrganizationPatientSelected();
+        const organizationMode = this.isOrganizationPatientSelected() || this.isGeneralPlanForPatient();
         const dragAttrs = emEdicao
             ? `draggable="true" ondragstart="event.dataTransfer.setData('text/plain', '${planoId}|${mealId}|${item.id}')" ondragover="event.preventDefault()" ondrop="window.planoAlimentarInstance.moverItemPlanoVisualizado(event, '${planoId}', '${mealId}', '${item.id}')"`
             : '';
@@ -1352,7 +1389,7 @@ loadSavedMonth();
                         ${modoTecnico ? `<small style="display:block;margin-top:3px;color:#475569;font-size:12px;">Quantidade: ${this.escapeHtml(opcaoVisivel.detalhes?.quantidadeTexto || "Quantidade n\u00e3o informada")}</small>` : ''}
                     </div>
                     ${organizationMode
-                        ? `<span aria-label="Opção agregada" title="Quantidade somada dos planos atuais" style="width:${optionWidth};min-width:${optionWidth};height:${buttonSize};border-radius:6px;background:#eef2ff;color:#3730a3;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">Σ</span>`
+                        ? `<span aria-label="Opção do plano geral" title="Opção do plano geral" style="width:${optionWidth};min-width:${optionWidth};height:${buttonSize};border-radius:6px;background:#eef2ff;color:#3730a3;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">G</span>`
                         : `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.alternarOpcaoPlanoSalvo('${planoId}', '${mealId}', '${item.id}')" aria-label="Alternar opção" title="${opcoes.length > 1 ? `Ver opção ${proximaOpcaoIndex + 1} de ${opcoes.length}` : 'Opção única'}" style="width: ${optionWidth}; min-width: ${optionWidth}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #fef3c7; color: #92400e; cursor: ${opcoes.length > 1 ? 'pointer' : 'default'}; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800;">${opcaoVisivelIndex + 1}/${opcoes.length}</button>`}
                     <button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.abrirDetalheOpcaoPlanoSalvo('${planoId}', '${mealId}', '${item.id}')" aria-label="Ver detalhes de todas as opções" title="Ver detalhes de todas as opções" style="width: ${buttonSize}; min-width: ${buttonSize}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #e0f2fe; color: #0369a1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;">&#128065;</button>
                     ${emEdicao ? `<button type="button" onclick="event.stopPropagation(); window.planoAlimentarInstance.prepararAdicionarOpcaoPlanoVisualizado('${planoId}', '${mealId}', '${item.id}')" aria-label="Adicionar opção" title="Adicionar opção neste alimento" style="width: ${buttonSize}; min-width: ${buttonSize}; height: ${buttonSize}; padding: 0; border: none; border-radius: 6px; background: #dcfce7; color: #166534; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-weight: 800;">+</button>` : ''}
@@ -1430,7 +1467,7 @@ loadSavedMonth();
     }
 
     renderAcoesPlanoVisualizacao(planoId) {
-        if (this.isOrganizationPatientSelected()) {
+        if (this.isOrganizationPatientSelected() || this.isGeneralPlanForPatient()) {
             const simplificado = this.visualizacaoModoPlano === 'simplificado';
             return `<span style="font-size:12px;color:#dbeafe;font-weight:700;">${simplificado ? 'Plano simplificado · consulta' : 'Plano técnico · consulta'}</span><button type="button" onclick="window.planoAlimentarInstance.${simplificado ? 'imprimirCardapioSimplificado' : 'exportarPlanoPdf'}('${planoId}')" style="height:34px;padding:0 12px;background:white;color:#1a237e;border:0;border-radius:8px;cursor:pointer;font-weight:700;">Baixar PDF ${simplificado ? 'simplificado' : 'técnico'}</button>`;
         }
@@ -2112,7 +2149,7 @@ loadSavedMonth();
     renderizarPlanosContainer() {
         const container = document.getElementById('planosContainer');
         if (container) {
-            container.innerHTML = this.renderPlanosList();
+            container.innerHTML = this.isOrganizationPatientSelected() ? this.renderOrganizationPlan() : this.renderPlanosList();
         }
     }
 
@@ -2381,13 +2418,7 @@ loadSavedMonth();
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
                 <label style="grid-column:1/-1;display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Nome do plano<input id="paramTituloPlano" maxlength="100" value="${this.escapeHtml(plano.titulo_exibicao || '')}" placeholder="Ex.: Cardápio de sexta-feira" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
                 <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Meta diária (kcal)<input id="paramMetaCalorica" type="number" min="1" step="50" value="${this.escapeHtml(plano.meta_calorica || 1800)}" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
-                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Tipo de dieta<select id="paramTipoDieta" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;background:white;"><option value="comum" ${plano.tipo_dieta !== 'especial' ? 'selected' : ''}>Dieta comum</option><option value="especial" ${plano.tipo_dieta === 'especial' ? 'selected' : ''}>Dieta especial</option></select></label>
-                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Descrição da dieta especial<input id="paramDetalhesDieta" maxlength="300" value="${this.escapeHtml(plano.dieta_especial_detalhes || '')}" placeholder="Ex.: pastosa, diabetes, disfagia" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
-                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Consistência prescrita<input id="paramConsistencia" maxlength="120" value="${this.escapeHtml(plano.consistencia_prescrita || '')}" placeholder="Ex.: branda, pastosa homogênea" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
-                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Preparação-base / refeição<input id="paramPreparacaoBase" maxlength="180" value="${this.escapeHtml(plano.preparacao_base_derivacao || '')}" placeholder="Ex.: bolo de aipim no lanche" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;"></label>
-                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Alteração, retirada ou ajuste<textarea id="paramAlteracao" rows="2" maxlength="500" placeholder="O que será alterado conforme a prescrição?" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;resize:vertical;">${this.escapeHtml(plano.alteracao_derivacao || '')}</textarea></label>
-                <label style="display:grid;gap:4px;font-size:12px;color:#475569;font-weight:700;">Substituição / porção equivalente<textarea id="paramSubstituicao" rows="2" maxlength="500" placeholder="Alimento e porção substituta, quando indicada" style="padding:9px;border:1px solid #cbd5e1;border-radius:7px;resize:vertical;">${this.escapeHtml(plano.substituicao_derivacao || '')}</textarea></label>
-            </div><small style="display:block;margin-top:10px;color:#64748b;">A classificação e as derivações devem refletir a prescrição atual. Não inferir consistência ou restrição apenas pelo diagnóstico.</small>`;
+            </div>`;
         document.getElementById('btnSalvarPeriodoPlano').textContent = 'Salvar parâmetros';
         if (modal) modal.style.display = 'flex';
     }
@@ -2396,13 +2427,7 @@ loadSavedMonth();
         if (!this.periodoPlanoEditandoId) {
             this.parametrosPlanoRascunho = {
                 titulo_exibicao: String(document.getElementById('paramTituloPlano')?.value || '').trim().slice(0, 100),
-                meta_calorica: Number(document.getElementById('paramMetaCalorica')?.value || 1800),
-                tipo_dieta: document.getElementById('paramTipoDieta')?.value === 'especial' ? 'especial' : 'comum',
-                dieta_especial_detalhes: document.getElementById('paramTipoDieta')?.value === 'especial' ? String(document.getElementById('paramDetalhesDieta')?.value || '').trim().slice(0, 300) : '',
-                consistencia_prescrita: String(document.getElementById('paramConsistencia')?.value || '').trim().slice(0, 120),
-                preparacao_base_derivacao: String(document.getElementById('paramPreparacaoBase')?.value || '').trim().slice(0, 180),
-                alteracao_derivacao: String(document.getElementById('paramAlteracao')?.value || '').trim().slice(0, 500),
-                substituicao_derivacao: String(document.getElementById('paramSubstituicao')?.value || '').trim().slice(0, 500)
+                meta_calorica: Number(document.getElementById('paramMetaCalorica')?.value || 1800)
             };
             this.fecharModalEditarPeriodo();
             document.getElementById('btnSalvarPeriodoPlano').textContent = 'Salvar período';
@@ -2410,18 +2435,14 @@ loadSavedMonth();
         }
         const plano = this.planosList.find((item) => item.id === this.periodoPlanoEditandoId);
         if (!plano || !this.selectedPaciente) return;
-        const tipo = document.getElementById('paramTipoDieta')?.value === 'especial' ? 'especial' : 'comum';
-        const preparacao = String(document.getElementById('paramPreparacaoBase')?.value || '').trim().slice(0, 180);
-        const alteracao = String(document.getElementById('paramAlteracao')?.value || '').trim().slice(0, 500);
-        const substituicao = String(document.getElementById('paramSubstituicao')?.value || '').trim().slice(0, 500);
-        const payload = { titulo_exibicao: String(document.getElementById('paramTituloPlano')?.value || '').trim().slice(0, 100), meta_calorica: Number(document.getElementById('paramMetaCalorica')?.value || 1800), tipo_dieta: tipo,
-            dieta_especial_detalhes: tipo === 'especial' ? String(document.getElementById('paramDetalhesDieta')?.value || '').trim().slice(0, 300) : '',
-            consistencia_prescrita: String(document.getElementById('paramConsistencia')?.value || '').trim().slice(0, 120), preparacao_base_derivacao: preparacao,
-            alteracao_derivacao: alteracao, substituicao_derivacao: substituicao,
-            derivacoes_cardapio: [preparacao, alteracao, substituicao].filter(Boolean).join(' · ').slice(0, 1200),
-            data_atualizacao: new Date().toISOString(), atualizado_por: this.userInfo.login };
+        const payload = {
+            titulo_exibicao: String(document.getElementById('paramTituloPlano')?.value || '').trim().slice(0, 100),
+            meta_calorica: Number(document.getElementById('paramMetaCalorica')?.value || 1800),
+            data_atualizacao: new Date().toISOString(), atualizado_por: this.userInfo.login
+        };
         try {
-            await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, plano.id), payload);
+            if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(plano.id, payload);
+            else await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, plano.id), payload);
             Object.assign(plano, payload);
             const modalTitle = document.getElementById('modalVisualizarPlanoTitulo');
             if (modalTitle?.dataset.planoId === plano.id) modalTitle.textContent = plano.titulo_exibicao || 'Plano alimentar';
@@ -2459,7 +2480,8 @@ loadSavedMonth();
             atualizado_por: this.userInfo.login
         };
         try {
-            await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, plano.id), payload);
+            if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(plano.id, payload);
+            else await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, plano.id), payload);
             Object.assign(plano, payload);
             this.fecharModalEditarPeriodo();
             this.renderizarPlanosContainer();
@@ -3032,11 +3054,12 @@ loadSavedMonth();
             });
         }
 
+        document.getElementById('planoIndividualToggle')?.addEventListener('change', (event) => this.alterarPlanoIndividual(event));
         const btnNovoPlano = document.getElementById('btnNovoPlano');
         if (btnNovoPlano) {
             btnNovoPlano.addEventListener('click', async () => {
                 this.planoEditando = null;
-                this.parametrosPlanoRascunho = { titulo_exibicao: '', meta_calorica: 1800, tipo_dieta: 'comum', dieta_especial_detalhes: '', consistencia_prescrita: '', preparacao_base_derivacao: '', alteracao_derivacao: '', substituicao_derivacao: '' };
+                this.parametrosPlanoRascunho = { titulo_exibicao: '', meta_calorica: 1800 };
                 await this.abrirModal();
             });
         }
@@ -3052,7 +3075,7 @@ loadSavedMonth();
         document.getElementById('btnFecharPeriodoPlano')?.addEventListener('click', () => this.fecharModalEditarPeriodo());
         document.getElementById('btnCancelarPeriodoPlano')?.addEventListener('click', () => this.fecharModalEditarPeriodo());
         document.getElementById('btnSalvarPeriodoPlano')?.addEventListener('click', () => {
-            if (document.getElementById('paramTipoDieta')) this.salvarParametrosPlano();
+            if (document.getElementById('paramTituloPlano')) this.salvarParametrosPlano();
             else this.salvarPeriodoPlano();
         });
 
@@ -4149,116 +4172,11 @@ loadSavedMonth();
         
         try {
             const nutricionistaLogin = this.userInfo.login;
-            if (this.isOrganizationPatientSelected()) {
-                const candidateLogins = this.pacientesList.map((patient) => patient.login);
-                if (candidateLogins.length) {
-                    const statusChunks = [];
-                    for (let index = 0; index < candidateLogins.length; index += 200) {
-                        const logins = candidateLogins.slice(index, index + 200);
-                        const result = await apiAutenticada(`/api/patients/statuses?logins=${encodeURIComponent(logins.join(','))}`);
-                        statusChunks.push(result.statuses || {});
-                    }
-                    const statuses = Object.assign({}, ...statusChunks);
-                    this.pacientesList = this.pacientesList.filter((patient) => statuses[patient.login] === true);
-                    this.navegador.pacientesList = this.pacientesList;
-                }
-
-                const currentPlans = await Promise.all(this.pacientesList.map(async (patient) => {
-                    const snapshot = await getDocs(collection(db, 'planos_alimentares', nutricionistaLogin, patient.login));
-                    return snapshot.docs
-                        .map((planDocument) => ({ id: planDocument.id, ...planDocument.data() }))
-                        .filter((plan) => plan.atual === true)
-                        .map((plan) => ({ patient, plan }));
-                }));
-
-                const titleGroups = new Map();
-                for (const entry of currentPlans.flat()) {
-                    const title = String(entry.plan.titulo_exibicao || '').trim();
-                    const key = this.normalizarBusca(title) || '__sem_titulo__';
-                    if (!titleGroups.has(key)) titleGroups.set(key, { title, entries: [] });
-                    titleGroups.get(key).entries.push(entry);
-                }
-
-                const nomesAlimentosRefeicao = (plan, mealId) => {
-                    const items = Array.isArray(plan.itens_plano?.[mealId]) ? plan.itens_plano[mealId].map((item) => this.normalizarItemPlano(item)) : [];
-                    return items.length
-                        ? items.map((item) => {
-                            const option = this.obterOpcaoVisivelItemPlanoSalvo(item);
-                            const details = option?.detalhes || {};
-                            const texto = String(option?.texto || item.texto || '');
-                            return { ...details, nome: String(details.nome || texto.split(' - ')[0]).trim(), quantidadeTexto: String(details.quantidadeTexto || texto).trim() };
-                        }).filter((item) => item.nome)
-                        : String(plan[mealId] || '').split('\n').map((line) => ({ nome: line.split(' - ')[0].trim(), quantidadeTexto: line.trim() })).filter((item) => item.nome);
-                };
-
-                this.planosList = [...titleGroups.values()]
-                    .sort((left, right) => (left.title || 'Cardápio geral da instituição').localeCompare(right.title || 'Cardápio geral da instituição', 'pt-BR'))
-                    .map(({ title, entries }, index) => {
-                    const includedLogins = [...new Set(entries.map(({ patient }) => patient.login))]
-                        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-                    const conventionalEntries = entries.filter(({ plan }) => plan.tipo_dieta !== 'especial');
-                    const specialEntries = entries.filter(({ plan }) => plan.tipo_dieta === 'especial');
-                    const mealPlan = {
-                        id: `${ORGANIZATION_PLAN_LOGIN}_${index + 1}`,
-                        atual: true,
-                        data_criacao: new Date().toISOString(),
-                        titulo_exibicao: title || 'Cardápio geral da instituição',
-                        plano_distribuicao: Object.fromEntries(this.getRefeicoesPlano().map((meal) => [meal.id, [...new Set(entries.map(({ plan }) => String(plan.plano_distribuicao?.[meal.id] || '').trim()).filter(Boolean))].join('\n')])),
-                        distributionSources: entries.map(({ patient, plan }) => ({ login: patient.login, planId: plan.id })),
-                        plano_distribuicao_mensal: entries.reduce((months, { plan }) => {
-                            for (const [month, dates] of Object.entries(plan.plano_distribuicao_mensal || {})) {
-                                months[month] ||= {};
-                                for (const [day, mealValues] of Object.entries(dates || {})) {
-                                    months[month][day] ||= {};
-                                    for (const [mealId, text] of Object.entries(mealValues || {})) {
-                                        const values = [...new Set([...String(months[month][day][mealId] || '').split('\n'), String(text || '').trim()].filter(Boolean))];
-                                        months[month][day][mealId] = values.join('\n');
-                                    }
-                                }
-                            }
-                            return months;
-                        }, {}),
-
-                        includedPatientCount: includedLogins.length,
-                        currentPlanCount: entries.length,
-                        includedLogins,
-                        includedPatients: entries.map(({ patient, plan }) => ({
-                            login: patient.login,
-                            nome: patient.nome || patient.name || patient.login,
-                            leito: String(patient.leito || patient.numero_leito || patient.bed || '').trim(),
-                            tipo_dieta: plan.tipo_dieta === 'especial' ? 'especial' : 'comum',
-                            dieta_especial_detalhes: String(plan.dieta_especial_detalhes || '').trim(),
-                            consistencia_prescrita: String(plan.consistencia_prescrita || '').trim(),
-                            preparacao_base_derivacao: String(plan.preparacao_base_derivacao || '').trim(),
-                            alteracao_derivacao: String(plan.alteracao_derivacao || '').trim(),
-                            substituicao_derivacao: String(plan.substituicao_derivacao || '').trim(),
-                            derivacoes_cardapio: String(plan.derivacoes_cardapio || '').trim(),
-                            periodo_inicio: String(plan.periodo_inicio || ''),
-                            periodo_fim: String(plan.periodo_fim || '')
-                        })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
-                        specialPatients: specialEntries.map(({ patient, plan }) => ({
-                            periodDates: Array.isArray(plan.periodo_datas) ? [...plan.periodo_datas] : [],
-                            periodStart: String(plan.periodo_inicio || ''),
-                            periodEnd: String(plan.periodo_fim || ''),
-                            nome: patient.nome || patient.name || patient.login,
-                            login: patient.login,
-                            dieta: String(plan.dieta_especial_detalhes || '').trim(),
-                            meals: Object.fromEntries(this.getRefeicoesPlano().map((meal) => [meal.id, nomesAlimentosRefeicao(plan, meal.id)]))
-                        })).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR')),
-                        meta_calorica: entries.reduce((total, { plan }) => total + (Number(plan.meta_calorica) || 0), 0),
-                        periodo_datas: [...new Set(entries.flatMap(({ plan }) => Array.isArray(plan.periodo_datas) ? plan.periodo_datas : []))].sort(),
-                        itens_plano: {},
-                        observacoes_refeicoes: {}
-                    };
-                    for (const meal of this.getRefeicoesPlano()) {
-                        mealPlan.itens_plano[meal.id] = conventionalEntries.length ? this.agregarItensPlanoInstitucional(conventionalEntries, meal.id) : [];
-                        mealPlan[meal.id] = mealPlan.itens_plano[meal.id].map((item) => item.texto).join('\n');
-                        mealPlan.observacoes_refeicoes[meal.id] = [...new Set(entries
-                            .map(({ plan }) => String(plan.observacoes_refeicoes?.[meal.id] || '').trim())
-                            .filter(Boolean))].join('\n');
-                    }
-                        return mealPlan;
-                    });
+            if (this.isOrganizationPatientSelected() || this.isGeneralPlanForPatient()) {
+                const snapshot = await getDoc(doc(db, 'planos_alimentares', nutricionistaLogin));
+                const geral = snapshot.exists() ? snapshot.data()?.plano_geral : {};
+                this.planosList = Object.entries(geral || {}).map(([id, data]) => ({ id, ...data }));
+                this.renderizarPlanosContainer();
                 return;
             }
 
@@ -4338,7 +4256,7 @@ loadSavedMonth();
         const plano = this.planosList.find((registro) => registro.id === planoId);
         if (!plano) return;
 
-        if (this.isOrganizationPatientSelected()) this.visualizacaoPlanoEditando = false;
+        if (this.isOrganizationPatientSelected() || this.isGeneralPlanForPatient()) this.visualizacaoPlanoEditando = false;
         this.visualizacaoModoPlano = modo === 'simplificado' ? 'simplificado' : 'tecnico';
 
         this.planoExpandido = planoId;
@@ -4367,12 +4285,8 @@ loadSavedMonth();
         if (!plano) return;
         const title = document.getElementById('modalPeriodoInfoTitulo');
         const content = document.getElementById('modalPeriodoInfoConteudo');
-        const institutionLogins = this.isOrganizationPatientSelected() && Array.isArray(plano.includedLogins)
-            ? `<section style="margin-top:6px;padding:12px;border:1px solid #c7d2fe;border-radius:9px;background:#eef2ff;"><strong style="color:#312e81;">Logins ativos que compõem este cardápio (${plano.includedLogins.length})</strong><ul style="margin:8px 0 0;padding-left:20px;color:#334155;">${plano.includedLogins.map((login) => `<li>${this.escapeHtml(login)}</li>`).join('')}</ul></section>`
-            : '';
-        const reference = this.isOrganizationPatientSelected()
-            ? '<small style="color:#64748b;">Composição calculada a partir dos planos atuais desses logins.</small>'
-            : `<small style="color:#64748b;">Referência do documento: ${this.escapeHtml(this.formatarDataExibicao(plano.id))}</small>`;
+        const institutionLogins = '';
+        const reference = `<small style="color:#64748b;">Referência do plano: ${this.escapeHtml(this.formatarDataExibicao(plano.id))}</small>`;
         if (title) title.textContent = this.isOrganizationPatientSelected() ? 'Cardápio institucional' : 'Período de utilização';
         if (content) content.innerHTML = `<strong style="font-size:16px;color:#1a237e;">${this.escapeHtml(plano.titulo_exibicao || 'Plano alimentar')}</strong><div><strong>Uso:</strong> ${this.escapeHtml(this.formatarPeriodoUtilizacao(plano))}</div>${reference}${institutionLogins}`;
         const modal = document.getElementById('modalPeriodoInfo');
@@ -4443,7 +4357,8 @@ loadSavedMonth();
             data_atualizacao: new Date().toISOString()
         };
 
-        await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, planoId), payload);
+        if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(planoId, payload);
+        else await updateDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, planoId), payload);
         Object.assign(plano, payload);
     }
 
@@ -4757,7 +4672,8 @@ loadSavedMonth();
         if (!confirmado) return;
 
         try {
-            await deleteDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, planoId));
+            if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(planoId, null);
+            else await deleteDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, planoId));
             this.planosList = this.planosList.filter((plano) => plano.id !== planoId);
             if (this.planoExpandido === planoId) {
                 this.planoExpandido = null;
@@ -4799,13 +4715,6 @@ loadSavedMonth();
                 periodo_fim: periodoFim,
                 periodo_datas: periodoDatas,
                 titulo_exibicao: this.planoEditando ? (this.planoEditando.titulo_exibicao || '') : (this.parametrosPlanoRascunho.titulo_exibicao || ''),
-                tipo_dieta: this.planoEditando ? (this.planoEditando.tipo_dieta || 'comum') : (this.parametrosPlanoRascunho.tipo_dieta || 'comum'),
-                dieta_especial_detalhes: this.planoEditando ? (this.planoEditando.dieta_especial_detalhes || '') : (this.parametrosPlanoRascunho.dieta_especial_detalhes || ''),
-                consistencia_prescrita: this.planoEditando ? (this.planoEditando.consistencia_prescrita || '') : (this.parametrosPlanoRascunho.consistencia_prescrita || ''),
-                preparacao_base_derivacao: this.planoEditando ? (this.planoEditando.preparacao_base_derivacao || '') : (this.parametrosPlanoRascunho.preparacao_base_derivacao || ''),
-                alteracao_derivacao: this.planoEditando ? (this.planoEditando.alteracao_derivacao || '') : (this.parametrosPlanoRascunho.alteracao_derivacao || ''),
-                substituicao_derivacao: this.planoEditando ? (this.planoEditando.substituicao_derivacao || '') : (this.parametrosPlanoRascunho.substituicao_derivacao || ''),
-                derivacoes_cardapio: [this.planoEditando?.preparacao_base_derivacao || this.parametrosPlanoRascunho.preparacao_base_derivacao, this.planoEditando?.alteracao_derivacao || this.parametrosPlanoRascunho.alteracao_derivacao, this.planoEditando?.substituicao_derivacao || this.parametrosPlanoRascunho.substituicao_derivacao].filter(Boolean).join(' · ').slice(0, 1200),
                 atual: true,
                 criado_por: this.userInfo.login,
                 data_criacao: agora.toISOString()
@@ -4824,10 +4733,12 @@ loadSavedMonth();
                     data_atualizacao: agora.toISOString(),
                     atualizado_por: this.userInfo.login
                 };
-                await updateDoc(doc(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin, planoIdEditando), payloadEdicao);
+                if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(planoIdEditando, payloadEdicao);
+                else await updateDoc(doc(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin, planoIdEditando), payloadEdicao);
                 alert('✅ Plano atualizado com sucesso!');
             } else {
-                await setDoc(doc(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin, documentoId), mealPlanData);
+                if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(documentoId, mealPlanData);
+                else await setDoc(doc(db, 'planos_alimentares', nutricionistaLogin, pacienteLogin, documentoId), mealPlanData);
                 alert(`✅ Plano criado com sucesso!\n📅 ${this.formatarDataExibicao(documentoId)}`);
             }
             
