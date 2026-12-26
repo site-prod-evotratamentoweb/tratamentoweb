@@ -2737,6 +2737,35 @@ body.profile-profissional .clientes-table td {
     text-align: left;
 }
 
+body.profile-profissional .clientes-table .sort-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+body.profile-profissional .clientes-table .sort-header:hover,
+body.profile-profissional .clientes-table .sort-header:focus-visible {
+    text-decoration: underline;
+}
+
+body.profile-profissional .clientes-table .sort-header:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+body.profile-profissional .clientes-table .sort-indicator {
+    min-width: 1em;
+    font-size: 10px;
+}
+
 body.profile-profissional .clientes-table tbody tr {
     border-bottom: 1px solid #e2e8f0;
 }

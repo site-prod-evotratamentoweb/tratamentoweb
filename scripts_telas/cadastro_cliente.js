@@ -10,6 +10,8 @@ export class CadastroCliente {
         this.clientesList = [];
         this.searchTerm = '';
         this.currentFilter = 'todos';
+        this.sortColumn = 'nome';
+        this.sortDirection = 'asc';
         this.isEditing = false;
         this.editingLogin = null;
         this.resetPasswordLogin = null;
@@ -69,9 +71,9 @@ export class CadastroCliente {
                             <input type="text" id="searchCliente" placeholder="Buscar por nome, login ou telefone..." class="search-input">
                         </div>
                         <div class="filter-buttons">
-                            <button class="filter-btn active" data-filter="todos">Todos</button>
-                            <button class="filter-btn" data-filter="ativos">Ativos</button>
-                            <button class="filter-btn" data-filter="inativos">Inativos</button>
+                            <button type="button" class="filter-btn active" data-filter="todos">Todos (0)</button>
+                            <button type="button" class="filter-btn" data-filter="ativos">Ativos (0)</button>
+                            <button type="button" class="filter-btn" data-filter="inativos">Inativos (0)</button>
                         </div>
                     </div>
 
@@ -80,12 +82,12 @@ export class CadastroCliente {
                             <table class="clientes-table">
                                 <thead>
                                     <tr>
-                                        <th>Nome</th>
-                                        <th>Login</th>
-                                        <th>Contato</th>
-                                        <th>Data Nasc.</th>
-                                        <th>Idade</th>
-                                        <th>Status</th>
+                                        <th aria-sort="ascending"><button type="button" class="sort-header" data-sort="nome">Nome <span class="sort-indicator" aria-hidden="true">▲</span></button></th>
+                                        <th><button type="button" class="sort-header" data-sort="login">Login <span class="sort-indicator" aria-hidden="true"></span></button></th>
+                                        <th><button type="button" class="sort-header" data-sort="contato">Contato <span class="sort-indicator" aria-hidden="true"></span></button></th>
+                                        <th><button type="button" class="sort-header" data-sort="dataNascimento">Data Nasc. <span class="sort-indicator" aria-hidden="true"></span></button></th>
+                                        <th><button type="button" class="sort-header" data-sort="idade">Idade <span class="sort-indicator" aria-hidden="true"></span></button></th>
+                                        <th><button type="button" class="sort-header" data-sort="status">Status <span class="sort-indicator" aria-hidden="true"></span></button></th>
                                         <th>Ações</th>
                                     </tr>
                                 </thead>
@@ -243,6 +245,27 @@ export class CadastroCliente {
         } else if (this.currentFilter === 'inativos') {
             filteredList = filteredList.filter(c => c.status_ativo_login !== true);
         }
+
+        const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+        const sortValue = (cliente) => {
+            switch (this.sortColumn) {
+                case 'contato': return cliente.whatsapp || cliente.telefone || cliente.email || '';
+                case 'idade': return this.funcoes.calcularIdade(cliente.dataNascimento);
+                case 'status': return cliente.status_ativo_login === true ? 'Ativo' : 'Inativo';
+                default: return cliente[this.sortColumn] || '';
+            }
+        };
+        filteredList.sort((a, b) => {
+            const valorA = sortValue(a);
+            const valorB = sortValue(b);
+            if (valorA === '' || valorA == null) return valorB === '' || valorB == null ? 0 : 1;
+            if (valorB === '' || valorB == null) return -1;
+            const resultado = typeof valorA === 'number' && typeof valorB === 'number'
+                ? valorA - valorB
+                : collator.compare(String(valorA), String(valorB));
+            return (resultado || collator.compare(a.nome || a.login || '', b.nome || b.login || ''))
+                * (this.sortDirection === 'asc' ? 1 : -1);
+        });
         
         if (filteredList.length === 0) {
             return `
@@ -327,6 +350,15 @@ export class CadastroCliente {
                 this.currentFilter = btn.getAttribute('data-filter');
                 document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
+                this.refreshTable();
+            });
+        });
+
+        document.querySelectorAll('.sort-header').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const column = btn.dataset.sort;
+                this.sortDirection = this.sortColumn === column && this.sortDirection === 'asc' ? 'desc' : 'asc';
+                this.sortColumn = column;
                 this.refreshTable();
             });
         });
@@ -440,6 +472,24 @@ export class CadastroCliente {
     }
 
     refreshTable() {
+        const ativos = this.clientesList.filter(cliente => cliente.status_ativo_login === true).length;
+        const totais = {
+            todos: this.clientesList.length,
+            ativos,
+            inativos: this.clientesList.length - ativos
+        };
+        const rotulos = { todos: 'Todos', ativos: 'Ativos', inativos: 'Inativos' };
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            const filter = btn.dataset.filter;
+            btn.textContent = `${rotulos[filter]} (${totais[filter]})`;
+        });
+        document.querySelectorAll('.sort-header').forEach(btn => {
+            const selected = btn.dataset.sort === this.sortColumn;
+            btn.querySelector('.sort-indicator').textContent = selected
+                ? (this.sortDirection === 'asc' ? '▲' : '▼') : '';
+            btn.closest('th').setAttribute('aria-sort', selected
+                ? (this.sortDirection === 'asc' ? 'ascending' : 'descending') : 'none');
+        });
         const tbody = document.getElementById('clientesTableBody');
         if (tbody) {
             tbody.innerHTML = this.renderClientesTable();
