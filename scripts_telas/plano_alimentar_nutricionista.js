@@ -1040,12 +1040,12 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         })).join('') || '<tr><td colspan="9">Sem alimentos cadastrados no cardápio.</td></tr>';
         const preparationRows = preparacoes.map((item) => {
             const values = salvo.preparacoes?.[item.id] || {};
-            return `<tr class="${this.getRefeicoesPlano().findIndex((meal) => meal.id === item.refeicaoId) % 2 ? 'meal-even' : ''}" data-preparation="${e(item.id)}"><td>${e(item.refeicao)}</td><td><strong>${e(item.nome)}</strong></td><td><input data-field="rendimento" value="${e(values.rendimento || '')}" aria-label="Rendimento de ${e(item.nome)}"></td><td><input data-field="pesoPorcao" value="${e(values.pesoPorcao || '')}" aria-label="Peso da porção de ${e(item.nome)}"></td><td><input data-field="tempo" value="${e(values.tempo || '')}" aria-label="Tempo total de preparo de ${e(item.nome)}"></td><td><textarea data-field="modo" rows="2" aria-label="Modo de preparo de ${e(item.nome)}">${e(values.modo || '')}</textarea><div class="print-value">${e(values.modo || '')}</div></td><td><textarea data-field="equipamentos" rows="2" aria-label="Equipamentos de ${e(item.nome)}">${e(values.equipamentos || '')}</textarea><div class="print-value">${e(values.equipamentos || '')}</div></td></tr>`;
+            return `<tr class="${this.getRefeicoesPlano().findIndex((meal) => meal.id === item.refeicaoId) % 2 ? 'meal-even' : ''}" data-meal="${e(item.refeicaoId)}" data-preparation="${e(item.id)}"><td>${e(item.refeicao)}</td><td><strong>${e(item.nome)}</strong></td><td><input data-field="rendimento" value="${e(values.rendimento || '')}" aria-label="Rendimento de ${e(item.nome)}"></td><td><input data-field="pesoPorcao" value="${e(values.pesoPorcao || '')}" aria-label="Peso da porção de ${e(item.nome)}"></td><td><input data-field="tempo" value="${e(values.tempo || '')}" aria-label="Tempo total de preparo de ${e(item.nome)}"></td><td><textarea data-field="modo" rows="2" aria-label="Modo de preparo de ${e(item.nome)}">${e(values.modo || '')}</textarea><div class="print-value">${e(values.modo || '')}</div></td><td><textarea data-field="equipamentos" rows="2" aria-label="Equipamentos de ${e(item.nome)}">${e(values.equipamentos || '')}</textarea><div class="print-value">${e(values.equipamentos || '')}</div></td></tr>`;
         }).join('') || '<tr><td colspan="7">Nenhuma preparação encontrada para este ciclo no mês selecionado. Preencha e salve o Cardápio Mensal de Distribuição.</td></tr>';
         const nutritionRows = refeicoes.flatMap((refeicao, mealIndex) => {
             const rows = refeicao.selected.map((opcao) => {
                 const d = opcao.detalhes || {};
-                return `<tr class="${mealIndex % 2 ? 'meal-even' : ''}"><td>${e(refeicao.titulo)}</td><td>${e(d.nome || opcao.texto)}</td><td>${this.formatarNumero(d.kcal || 0, 1)}</td><td>${this.formatarNumero(d.proteinas || 0, 1)}</td><td>${this.formatarNumero(d.gorduras || 0, 1)}</td><td>${nutrientValue(d.gordurasSaturadas)}</td><td>${nutrientValue(d.gordurasTrans)}</td><td>${this.formatarNumero(d.carboidratos || 0, 1)}</td><td>${nutrientValue(d.fibras)}</td><td>${nutrientValue(d.sodio)}</td></tr>`;
+                return `<tr class="${mealIndex % 2 ? 'meal-even' : ''}" data-meal="${e(refeicao.id)}"><td>${e(refeicao.titulo)}</td><td>${e(d.nome || opcao.texto)}</td><td>${this.formatarNumero(d.kcal || 0, 1)}</td><td>${this.formatarNumero(d.proteinas || 0, 1)}</td><td>${this.formatarNumero(d.gorduras || 0, 1)}</td><td>${nutrientValue(d.gordurasSaturadas)}</td><td>${nutrientValue(d.gordurasTrans)}</td><td>${this.formatarNumero(d.carboidratos || 0, 1)}</td><td>${nutrientValue(d.fibras)}</td><td>${nutrientValue(d.sodio)}</td></tr>`;
             });
             if (rows.length) rows.push(`<tr class="subtotal"><th colspan="2">Subtotal · ${e(refeicao.titulo)}</th><th>${this.formatarNumero(refeicao.total.kcal, 1)}</th><th>${this.formatarNumero(refeicao.total.proteinas, 1)}</th><th>${this.formatarNumero(refeicao.total.gorduras, 1)}</th><th>${nutrientValue(refeicao.total.gordurasSaturadas)}</th><th>${nutrientValue(refeicao.total.gordurasTrans)}</th><th>${this.formatarNumero(refeicao.total.carboidratos, 1)}</th><th>${nutrientValue(refeicao.total.fibras)}</th><th>${nutrientValue(refeicao.total.sodio)}</th></tr>`);
             return rows;
@@ -1101,14 +1101,18 @@ ${saltReferenceHtml}
 @media print{body{background:#fff}.sheet-page{margin:0;padding:8mm;min-height:0}.sheet-page .block{margin:3px 0}.sheet-page table{font-size:8px;line-height:1.14}.sheet-page th,.sheet-page td{padding:2px}.sheet-page input,.sheet-page select{min-height:0;padding:1px;font-size:8px;line-height:1.12}.sheet-page .preparation-table textarea{display:none}.sheet-page .print-value{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:8px;line-height:1.14}.sheet-page .note{font-size:8px;padding:3px;margin:3px 0}.sheet-page .references{font-size:7.5px;padding:3px;margin:4px 0;break-inside:auto}.sheet-page .references h2{font-size:9px}.sheet-page .fields{gap:3px}.sheet-page label{font-size:8px}.sheet-page .footer{margin-top:4px;font-size:8px}.sheet-page .print-hide{display:none}.sheet-page:nth-of-type(2) table{font-size:8.5px;line-height:1.18}.sheet-page:nth-of-type(2) th,.sheet-page:nth-of-type(2) td{padding:2.5px}.sheet-page:nth-of-type(3) table{font-size:7.5px}.sheet-page:nth-of-type(3) th,.sheet-page:nth-of-type(3) td{padding:1.5px}.sheet-page:nth-of-type(3) .references{font-size:7px;line-height:1.2}}
 @media print{.sheet-page:nth-of-type(2) table{font-size:9.5px;line-height:1.055}.sheet-page:nth-of-type(2) th,.sheet-page:nth-of-type(2) td{padding:1px 2.5px}.sheet-page:nth-of-type(2) input,.sheet-page:nth-of-type(2) select{font-size:9px;line-height:1}.sheet-page:nth-of-type(2) .preparation-cell select{display:none}.sheet-page:nth-of-type(2) .preparation-print-value{display:block;font-size:10px;line-height:1.05;color:#172554}}
 @media print{.sheet-page:nth-of-type(3) table{font-size:8.5px;line-height:1.08}.sheet-page:nth-of-type(3) th,.sheet-page:nth-of-type(3) td{padding:1px 1.5px}.sheet-page:nth-of-type(3) .references{font-size:8px;line-height:1.1}.sheet-page:nth-of-type(3) .references h2{font-size:10px}}
+@media print{.sheet-page table tbody td.meal-print-group{vertical-align:middle;text-align:center;font-weight:700}}
 </style></head><body><article class="sheet-page">${sheetHeader(1)}<section class="block preparation-block"><h2>Preparações · Cardápio de Distribuição (1 porção)</h2><table class="preparation-table"><colgroup><col style="width:9%"><col style="width:14%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:40%"><col style="width:18%"></colgroup><thead><tr><th>Refeição</th><th>Preparação</th><th>Rendimento<br>pronto (g)</th><th>Peso da<br>porção (g)</th><th>Tempo total<br>de preparo</th><th>Modo de preparo</th><th>Equipamentos</th></tr></thead><tbody>${preparationRows}</tbody></table></section><section class="block"><h2>Custos</h2>${costNoteHtml}<div class="fields"><label>Custo total do cardápio (R$)<input id="custoTotal" value="${e(salvo.custoTotal || '')}"></label><label>Custo por porção (R$)<input id="custoPorcao" value="${e(salvo.custoPorcao || '')}"></label><label>Data de referência dos preços<input type="date" id="dataPrecos" value="${e(salvo.dataPrecos || '')}"></label></div></section></article><article class="sheet-page">${sheetHeader(2)}<section class="block"><h2>Ingredientes e medidas</h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Preparação</th><th>Quantidade cadastrada</th><th>Peso líquido</th><th>Peso bruto</th><th>FC</th><th>IC</th><th>Custo (R$)</th></tr></thead><tbody id="ingredientRows">${ingredientRows}</tbody></table></section></article><article class="sheet-page">${sheetHeader(3)}<section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Gord. saturadas (g)</th><th>Gord. trans (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="10">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${nutrientValue(total.gordurasSaturadas)}</th><th>${nutrientValue(total.gordurasTrans)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${nutrientValue(total.fibras)}</th><th>${nutrientValue(total.sodio)}</th></tr></tbody></table></section>${referenciasHtml}</article><div class="actions"><label class="month-control">Mês <select id="monthChoice">${mesesHtml}</select></label><button type="button" id="saveSheet">Salvar ficha</button><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>
 const planId=${planIdJson};const monthKey=${mesJson};
 const fields=row=>Object.fromEntries([...row.querySelectorAll('[data-field]')].map(input=>[input.dataset.field,input.value]));
 document.querySelectorAll('textarea[data-field="modo"],textarea[data-field="equipamentos"]').forEach(input=>input.addEventListener('input',()=>{input.nextElementSibling.textContent=input.value}));
 const ingredientBody=document.getElementById('ingredientRows');
 const originalIngredientRows=[...ingredientBody.querySelectorAll('tr[data-ingredient]')];
+const preparationBody=document.querySelector('.preparation-table tbody');
+const originalPreparationRows=[...preparationBody.querySelectorAll('tr[data-preparation]')];
 originalIngredientRows.forEach(row=>{const select=row.querySelector('.preparation-cell select');const value=row.querySelector('.preparation-print-value');select.addEventListener('change',()=>{value.textContent=select.value?select.selectedOptions[0]?.textContent||'':''})});
 function ungroupIngredients(){
+ if(!originalIngredientRows.length)return;
  originalIngredientRows.forEach(row=>{
   const cell=row.querySelector('.preparation-cell');
   cell.hidden=false;cell.rowSpan=1;cell.querySelector('select').disabled=false;
@@ -1132,8 +1136,48 @@ function groupIngredients(){
   rows.slice(1).forEach(row=>row.querySelector('.preparation-cell').hidden=true);
  });
 }
-window.addEventListener('beforeprint',groupIngredients);
-window.addEventListener('afterprint',ungroupIngredients);
+function ungroupMealLabels(){
+ document.querySelectorAll('.sheet-page table tbody tr[data-meal]').forEach(row=>{
+  const cell=row.cells[0];
+  cell.hidden=false;cell.rowSpan=1;cell.classList.remove('meal-print-group');
+ });
+}
+function restoreSheetAfterPrint(){
+ ungroupMealLabels();
+ if(originalPreparationRows.length)preparationBody.replaceChildren(...originalPreparationRows);
+ ungroupIngredients();
+}
+function groupMealLabels(){
+ document.querySelectorAll('.sheet-page table tbody').forEach(body=>{
+  let group=[];
+  const finish=()=>{
+   if(group.length>1){
+    const cell=group[0].cells[0];
+    cell.rowSpan=group.length;cell.classList.add('meal-print-group');
+    group.slice(1).forEach(row=>{row.cells[0].hidden=true});
+   }
+   group=[];
+  };
+  [...body.rows].forEach(row=>{
+   if(!row.dataset.meal){finish();return}
+   if(group.length&&group[0].dataset.meal!==row.dataset.meal)finish();
+   group.push(row);
+  });
+  finish();
+ });
+}
+function prepareSheetPrint(){
+ restoreSheetAfterPrint();
+ groupIngredients();
+ if(originalPreparationRows.length){
+  [...new Set(originalPreparationRows.map(row=>row.dataset.meal))].forEach(meal=>{
+   originalPreparationRows.filter(row=>row.dataset.meal===meal).forEach(row=>preparationBody.append(row));
+  });
+ }
+ groupMealLabels();
+}
+window.addEventListener('beforeprint',prepareSheetPrint);
+window.addEventListener('afterprint',restoreSheetAfterPrint);
 document.getElementById('monthChoice').addEventListener('change',event=>{window.opener?.planoAlimentarInstance?.abrirFichaTecnicaPlano(planId,event.target.value,window)});
 document.getElementById('saveSheet').addEventListener('click',async()=>{const button=document.getElementById('saveSheet');const get=id=>document.getElementById(id).value;const data={custoTotal:get('custoTotal'),custoPorcao:get('custoPorcao'),dataPrecos:get('dataPrecos'),ingredientes:Object.fromEntries([...document.querySelectorAll('[data-ingredient]')].map(row=>[row.dataset.ingredient,fields(row)])),preparacoes:Object.fromEntries([...document.querySelectorAll('[data-preparation]')].map(row=>[row.dataset.preparation,fields(row)]))};button.disabled=true;button.textContent='Salvando...';try{await window.opener.planoAlimentarInstance.salvarFichaTecnicaPlano(planId,monthKey,JSON.stringify(data));button.textContent='Ficha salva'}catch(error){console.error(error);button.textContent='Salvar ficha';alert('Não foi possível salvar a ficha técnica.')}finally{button.disabled=false}});
 <\/script></body></html>`);
