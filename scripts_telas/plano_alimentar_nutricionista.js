@@ -1331,7 +1331,7 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .signature-caption{display:block;color:#334155;font-size:6pt;font-weight:700;line-height:1.1;text-align:left}
 .signature-space{width:42mm;height:14mm;border:.2mm solid #334155;background:#fff}
 .month-heading h1{margin:0;color:#1a237e;text-align:center;font-size:12pt}
-.month-period{margin-top:1px;text-align:center;color:#475569;font-size:8pt}
+.month-period{margin-top:1px;text-align:center;color:#475569;font-size:8pt;white-space:nowrap}
 .month-period strong{margin-left:3mm;color:#1a237e;font-weight:700}
 .institution-block{text-align:right}
 .institution{display:block;text-align:right;font-size:9pt;color:#1a237e}
@@ -1410,7 +1410,7 @@ function render(){
    }).join("");
    cells.push("<section class=\\"day\\"><h2><strong>"+pad(day)+"</strong><span class=\\"cycle\\">C"+cycle+"</span></h2>"+mealFields+"</section>");
   }
-  pages.push("<section class=\\"month-page\\"><header class=\\"month-top\\"><img class=\\"brand\\" src=\\""+logo+"\\" alt=\\"TratamentoWeb\\"><div class=\\"month-heading\\"><h1>Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o</h1><div class=\\"month-period\\">Per&iacute;odo: "+period+" <strong>"+(week+1)+"&ordf; semana</strong></div></div><div class=\\"institution-block\\"><strong class=\\"institution\\">Institui&ccedil;&atilde;o: "+institution+"</strong><div class=\\"page-number\\">P&aacute;gina "+(week+1)+" de "+weekCount+"</div></div></header><div class=\\"weekdays\\">"+headers+"</div><div class=\\"month-days\\">"+cells.join("")+"</div></section>");
+  pages.push("<section class=\\"month-page\\"><header class=\\"month-top\\"><img class=\\"brand\\" src=\\""+logo+"\\" alt=\\"TratamentoWeb\\"><div class=\\"month-heading\\"><h1>Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o</h1><div class=\\"month-period\\">Vis&atilde;o Semanal &bull; Per&iacute;odo: "+period+" &bull; "+(week+1)+"&ordf; semana</div></div><div class=\\"institution-block\\"><strong class=\\"institution\\">Institui&ccedil;&atilde;o: "+institution+"</strong><div class=\\"page-number\\">P&aacute;gina "+(week+1)+" de "+weekCount+"</div></div></header><div class=\\"weekdays\\">"+headers+"</div><div class=\\"month-days\\">"+cells.join("")+"</div></section>");
  }
  calendar.innerHTML=pages.join("");
  calendar.querySelectorAll(".month-top > .brand").forEach(brand=>{
