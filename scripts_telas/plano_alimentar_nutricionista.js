@@ -4,6 +4,7 @@ import { FuncoesCompartilhadas } from './0_home.js';
 import { MenuProfissional } from './0_complementos_menu_profissional.js';
 import { criarNavegador } from './0_complementos_menu_navegacao.js';
 import { ALIMENTOS_TACO } from './base_alimentos_taco.js';
+import { ACIDOS_GRAXOS_TACO } from './base_acidos_graxos_taco.js';
 import { quantidadeTotalInstitucional } from './quantidade_institucional.js';
 import { 
     db,
@@ -950,13 +951,16 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
 
         let dados;
         let fichaSalva;
+        let alimentosBase;
         try {
-            const [snapshot, fichaSnapshot] = await Promise.all([
+            const [snapshot, fichaSnapshot, alimentosSnapshot] = await Promise.all([
                 getDoc(doc(db, 'planos_alimentares', this.userInfo.login)),
-                getDoc(doc(db, 'planos_alimentares', this.userInfo.login, 'fichas_tecnicas', planoId))
+                getDoc(doc(db, 'planos_alimentares', this.userInfo.login, 'fichas_tecnicas', planoId)),
+                getDocs(collection(db, 'base_alimentos_nutricionais'))
             ]);
             dados = snapshot.exists() ? snapshot.data() : {};
             fichaSalva = fichaSnapshot.exists() ? fichaSnapshot.data() : {};
+            alimentosBase = alimentosSnapshot.docs.filter((item) => item.id !== '_configuracoes_alimentos').map((item) => item.data());
         } catch (error) {
             console.error('Falha ao carregar a ficha técnica.', error);
             janela.document.body.textContent = 'Não foi possível carregar a ficha técnica. Confira a conexão e tente novamente.';
@@ -966,13 +970,38 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         const meses = Object.keys(distribuicao).filter((key) => /^\d{4}-\d{2}$/.test(key)).sort();
         const mes = monthKey && meses.includes(monthKey) ? monthKey : (meses.at(-1) || new Date().toISOString().slice(0, 7));
         const ciclo = Number(this.normalizarBusca(plano.titulo_exibicao || '').match(/(?:^|[^a-z0-9])c\s*0?(10|[1-9])(?=$|[^0-9])/)?.[1] || 0);
+        const foodName = (value) => String(value || '').trim().toLocaleLowerCase('pt-BR');
+        const foodByName = new Map();
+        alimentosBase.forEach((item) => {
+            const name = foodName(item.nome);
+            if (foodByName.has(name)) foodByName.set(name, null);
+            else foodByName.set(name, item);
+        });
         const refeicoes = this.getRefeicoesPlano().map((refeicao) => {
             const itens = Array.isArray(plano.itens_plano?.[refeicao.id])
                 ? plano.itens_plano[refeicao.id].map((item) => this.normalizarItemPlano(item)) : [];
+            const selected = itens.map((item) => this.obterOpcaoVisivelItemPlanoSalvo(item)).filter((opcao) => opcao?.texto).map((opcao) => {
+                const detalhes = { ...(opcao.detalhes || {}) };
+                const alimento = foodByName.get(foodName(detalhes.nome));
+                const gramas = Number(detalhes.gramas);
+                if (alimento && Number.isFinite(gramas) && gramas >= 0) {
+                    for (const key of ['fibras', 'sodio', 'gordurasSaturadas', 'gordurasTrans']) {
+                        const valorBase = alimento[key] ?? (key === 'gordurasSaturadas' ? alimento.gorduraSaturada : key === 'gordurasTrans' ? alimento.gorduraTrans : null);
+                        if (valorBase != null && Number.isFinite(Number(valorBase))) detalhes[key] = Number(valorBase) * gramas / 100;
+                        else if (key === 'gordurasSaturadas' || key === 'gordurasTrans') detalhes[key] = null;
+                    }
+                }
+                return { ...opcao, detalhes };
+            });
+            const total = this.calcularTotaisItensPlanoSalvo(itens);
+            for (const key of ['fibras', 'sodio', 'gordurasSaturadas', 'gordurasTrans']) {
+                total[key] = selected.some((opcao) => opcao.detalhes?.[key] == null)
+                    ? null : selected.reduce((sum, opcao) => sum + Number(opcao.detalhes?.[key] || 0), 0);
+            }
             return {
                 ...refeicao,
-                selected: itens.map((item) => this.obterOpcaoVisivelItemPlanoSalvo(item)).filter((opcao) => opcao?.texto),
-                total: this.calcularTotaisItensPlanoSalvo(itens)
+                selected,
+                total
             };
         });
         const preparacoes = [];
@@ -994,42 +1023,85 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         }
         const salvo = fichaSalva.meses?.[mes] || {};
         const e = (value) => this.escapeHtml(value);
+        const nutrientValue = (value) => value == null || !Number.isFinite(Number(value)) ? '—' : this.formatarNumero(value, 1);
         const mesesHtml = [...new Set([...meses, mes])].sort().reverse()
             .map((item) => `<option value="${e(item)}"${item === mes ? ' selected' : ''}>${e(item)}</option>`).join('');
-        const ingredientRows = refeicoes.flatMap((refeicao) => refeicao.selected.map((opcao, index) => {
+        const ingredientRows = refeicoes.flatMap((refeicao, mealIndex) => refeicao.selected.map((opcao, index) => {
             const details = opcao.detalhes || {};
             const name = e(details.nome || opcao.texto);
             const key = `${refeicao.id}:${index}`;
             const values = salvo.ingredientes?.[key] || {};
             const options = preparacoes.filter((item) => item.refeicaoId === refeicao.id)
                 .map((item) => `<option value="${e(item.id)}"${values.preparacao === item.id ? ' selected' : ''}>${e(item.nome)}</option>`).join('');
-            return `<tr data-ingredient="${e(key)}"><td>${e(refeicao.titulo)}</td><td>${name}</td><td><select data-field="preparacao" aria-label="Preparação de ${name}"><option value="">Selecione</option>${options}</select></td><td>${e(details.quantidadeTexto || opcao.texto)}</td><td>${this.formatarNumero(details.gramas || 0, 1)} g</td><td><input data-field="pesoBruto" value="${e(values.pesoBruto || '')}" aria-label="Peso bruto de ${name}"></td><td><input data-field="fc" value="${e(values.fc || '')}" aria-label="Fator de correção de ${name}"></td><td><input data-field="ic" value="${e(values.ic || '')}" aria-label="Índice de cocção de ${name}"></td><td><input data-field="custo" value="${e(values.custo || '')}" aria-label="Custo de ${name}"></td></tr>`;
+            return `<tr class="${mealIndex % 2 ? 'meal-even' : ''}" data-meal="${e(refeicao.id)}" data-ingredient="${e(key)}"><td>${e(refeicao.titulo)}</td><td>${name}</td><td class="preparation-cell"><select data-field="preparacao" aria-label="Preparação de ${name}"><option value="">Selecione</option>${options}</select></td><td>${e(details.quantidadeTexto || opcao.texto)}</td><td>${this.formatarNumero(details.gramas || 0, 1)} g</td><td><input data-field="pesoBruto" value="${e(values.pesoBruto || '')}" aria-label="Peso bruto de ${name}"></td><td><input data-field="fc" value="${e(values.fc || '')}" aria-label="Fator de correção de ${name}"></td><td><input data-field="ic" value="${e(values.ic || '')}" aria-label="Índice de cocção de ${name}"></td><td><input data-field="custo" value="${e(values.custo || '')}" aria-label="Custo de ${name}"></td></tr>`;
         })).join('') || '<tr><td colspan="9">Sem alimentos cadastrados no cardápio.</td></tr>';
         const preparationRows = preparacoes.map((item) => {
             const values = salvo.preparacoes?.[item.id] || {};
-            return `<tr data-preparation="${e(item.id)}"><td>${e(item.refeicao)}</td><td><strong>${e(item.nome)}</strong><small>Dia(s) ${e(item.dias.join(', '))} · ${e(mes)}</small></td><td><input data-field="rendimento" value="${e(values.rendimento || '')}" aria-label="Rendimento de ${e(item.nome)}"></td><td><input data-field="pesoPorcao" value="${e(values.pesoPorcao || '')}" aria-label="Peso da porção de ${e(item.nome)}"></td><td><input data-field="porcoes" value="${e(values.porcoes || '')}" aria-label="Número de porções de ${e(item.nome)}"></td><td><input data-field="tempo" value="${e(values.tempo || '')}" aria-label="Tempo total de preparo de ${e(item.nome)}"></td><td><textarea data-field="modo" rows="2" aria-label="Modo de preparo de ${e(item.nome)}">${e(values.modo || '')}</textarea></td></tr>`;
+            return `<tr class="${this.getRefeicoesPlano().findIndex((meal) => meal.id === item.refeicaoId) % 2 ? 'meal-even' : ''}" data-preparation="${e(item.id)}"><td>${e(item.refeicao)}</td><td><strong>${e(item.nome)}</strong><small>Dia(s) ${e(item.dias.join(', '))} · ${e(mes)}</small></td><td><input data-field="rendimento" value="${e(values.rendimento || '')}" aria-label="Rendimento de ${e(item.nome)}"></td><td><input data-field="pesoPorcao" value="${e(values.pesoPorcao || '')}" aria-label="Peso da porção de ${e(item.nome)}"></td><td><input data-field="porcoes" value="${e(values.porcoes || '')}" aria-label="Número de porções de ${e(item.nome)}"></td><td><input data-field="tempo" value="${e(values.tempo || '')}" aria-label="Tempo total de preparo de ${e(item.nome)}"></td><td><textarea data-field="modo" rows="2" aria-label="Modo de preparo de ${e(item.nome)}">${e(values.modo || '')}</textarea></td></tr>`;
         }).join('') || '<tr><td colspan="7">Nenhuma preparação encontrada para este ciclo no mês selecionado. Preencha e salve o Cardápio Mensal de Distribuição.</td></tr>';
-        const nutritionRows = refeicoes.flatMap((refeicao) => {
+        const nutritionRows = refeicoes.flatMap((refeicao, mealIndex) => {
             const rows = refeicao.selected.map((opcao) => {
                 const d = opcao.detalhes || {};
-                return `<tr><td>${e(refeicao.titulo)}</td><td>${e(d.nome || opcao.texto)}</td><td>${this.formatarNumero(d.kcal || 0, 1)}</td><td>${this.formatarNumero(d.proteinas || 0, 1)}</td><td>${this.formatarNumero(d.gorduras || 0, 1)}</td><td>${this.formatarNumero(d.carboidratos || 0, 1)}</td><td>${this.formatarNumero(d.fibras || 0, 1)}</td><td>${this.formatarNumero(d.sodio || 0, 1)}</td></tr>`;
+                return `<tr class="${mealIndex % 2 ? 'meal-even' : ''}"><td>${e(refeicao.titulo)}</td><td>${e(d.nome || opcao.texto)}</td><td>${this.formatarNumero(d.kcal || 0, 1)}</td><td>${this.formatarNumero(d.proteinas || 0, 1)}</td><td>${this.formatarNumero(d.gorduras || 0, 1)}</td><td>${nutrientValue(d.gordurasSaturadas)}</td><td>${nutrientValue(d.gordurasTrans)}</td><td>${this.formatarNumero(d.carboidratos || 0, 1)}</td><td>${nutrientValue(d.fibras)}</td><td>${nutrientValue(d.sodio)}</td></tr>`;
             });
-            if (rows.length) rows.push(`<tr class="subtotal"><th colspan="2">Subtotal · ${e(refeicao.titulo)}</th><th>${this.formatarNumero(refeicao.total.kcal, 1)}</th><th>${this.formatarNumero(refeicao.total.proteinas, 1)}</th><th>${this.formatarNumero(refeicao.total.gorduras, 1)}</th><th>${this.formatarNumero(refeicao.total.carboidratos, 1)}</th><th>${this.formatarNumero(refeicao.total.fibras, 1)}</th><th>${this.formatarNumero(refeicao.total.sodio, 1)}</th></tr>`);
+            if (rows.length) rows.push(`<tr class="subtotal"><th colspan="2">Subtotal · ${e(refeicao.titulo)}</th><th>${this.formatarNumero(refeicao.total.kcal, 1)}</th><th>${this.formatarNumero(refeicao.total.proteinas, 1)}</th><th>${this.formatarNumero(refeicao.total.gorduras, 1)}</th><th>${nutrientValue(refeicao.total.gordurasSaturadas)}</th><th>${nutrientValue(refeicao.total.gordurasTrans)}</th><th>${this.formatarNumero(refeicao.total.carboidratos, 1)}</th><th>${nutrientValue(refeicao.total.fibras)}</th><th>${nutrientValue(refeicao.total.sodio)}</th></tr>`);
             return rows;
         }).join('');
         const total = refeicoes.reduce((sum, refeicao) => this.somarResumoNutricional(sum, refeicao.total), this.criarResumoNutricionalVazio());
+        for (const key of ['fibras', 'sodio', 'gordurasSaturadas', 'gordurasTrans']) {
+            if (refeicoes.some((refeicao) => refeicao.total[key] == null)) total[key] = null;
+        }
         const title = e(plano.titulo_exibicao || 'Cardápio');
         const institution = e(this.getOrganizationPatient().nome);
         const planIdJson = JSON.stringify(planoId).replace(/</g, '\\u003c');
         const mesJson = JSON.stringify(mes);
+        const initiallyGrouped = Object.values(salvo.ingredientes || {}).some((item) => Boolean(item?.preparacao));
+        const ilpi = /\bILPI\b/i.test(String(this.organizationConfig?.tipo_org || ''));
+        const referenciasHtml = `<section class="references"><h2>Fontes e referências técnicas</h2><ol>
+<li>NEPA/UNICAMP. <cite>Tabela Brasileira de Composição de Alimentos (TACO)</cite>, 4ª ed. rev. e ampl., 2011. Tabela 1: composição centesimal, fibra alimentar e sódio; Tabela 2: ácidos graxos. Valores de referência por 100 g de parte comestível. <a href="https://nepa.unicamp.br/wp-content/uploads/sites/27/2023/10/taco_4_edicao_ampliada_e_revisada.pdf" target="_blank" rel="noopener noreferrer">Consultar publicação oficial</a>.</li>
+<li>Conselho Federal de Nutricionistas. Resolução CFN nº 600/2018, Anexo I: definição de ficha técnica de preparações e receituário. <a href="https://www.cfn.org.br/wp-content/uploads/resolucoes/Res_600_2018.htm" target="_blank" rel="noopener noreferrer">Consultar resolução</a>.</li>
+<li>Agência Nacional de Vigilância Sanitária. RDC nº 216/2004: boas práticas para serviços de alimentação, inclusive preparo. <a href="https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2004/res0216_15_09_2004.html" target="_blank" rel="noopener noreferrer">Consultar resolução</a>.</li>
+${ilpi ? '<li>Agência Nacional de Vigilância Sanitária. RDC nº 502/2021, arts. 44 a 46: alimentação e rotinas técnicas em ILPI; o art. 45 remete à RDC nº 216/2004. <a href="https://www.in.gov.br/en/web/dou/-/resolucao-rdc-n-502-de-27-de-maio-de-2021%E2%80%93323003775" target="_blank" rel="noopener noreferrer">Consultar resolução</a>.</li>' : ''}
+</ol><p>Composição: valores da base de alimentos cadastrada, calculados pela gramatura registrada. A TACO fundamenta somente os valores associados a alimentos correspondentes da tabela; dados cadastrados manualmente dependem da fonte informada no cadastro. FC, IC, rendimento, tempo, modo de preparo e custos são preenchidos pela nutricionista.</p></section>`;
         janela.document.open();
         janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha Técnica · ${title}</title><style>
-@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#172554;margin:16px}.top{display:flex;justify-content:space-between;border-bottom:2px solid #1a237e;padding-bottom:8px}.top h1{font-size:18px;margin:0;color:#1a237e}.note{padding:8px;margin:8px 0;background:#ecfdf5;border-left:4px solid #0f766e;font-size:10px;line-height:1.4}.block{margin:9px 0;break-inside:auto}.block h2{font-size:13px;margin:0 0 5px;color:#1a237e}.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:5px 0}label{display:grid;gap:3px;font-weight:700;font-size:10px}input,textarea,select{font:inherit;width:100%;min-height:23px;padding:4px;border:1px solid #94a3b8;border-radius:3px;background:white;color:#172554}table{width:100%;border-collapse:collapse;font-size:8px}th,td{border:1px solid #94a3b8;padding:3px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eef2ff}tr{break-inside:avoid}.subtotal th{background:#dbeafe}.grand-total th{background:#c7d2fe}.block small{display:block;margin-top:3px;color:#475569;font-size:8px}.footer{margin-top:16px;font-size:10px;color:#475569}.actions{position:fixed;right:12px;top:12px;display:flex;gap:6px}.actions button{padding:9px 14px;border:0;border-radius:6px;background:#1a237e;color:#fff;font-weight:700;cursor:pointer}.actions button:first-child{background:#0f766e}.actions button:disabled{opacity:.5}@media screen{body{padding-top:42px}}@media print{body{margin:0}.actions{display:none}input,textarea,select{border:0;border-bottom:1px solid #cbd5e1;border-radius:0;padding:2px}select{appearance:none}thead{display:table-header-group}}
-</style></head><body><header class="top"><h1>Ficha Técnica do Cardápio · ${title}</h1><strong>${institution}</strong></header><p class="note">Preparações do Cardápio Mensal de Distribuição; associe os ingredientes da refeição a cada preparação. FC e IC são individuais por alimento. O tempo total corresponde à preparação. Confira os dados antes de salvar e imprimir.</p><section class="block"><h2>Identificação</h2><div class="fields"><label>Cardápio<input value="${title}" readonly></label><label class="month-control">Mês da distribuição<select id="monthChoice">${mesesHtml}</select></label><label>Nº de comensais<input id="comensais" value="${e(salvo.comensais || '')}"></label><label>Responsável / CRN<input id="responsavel" value="${e(salvo.responsavel || '')}"></label></div></section><section class="block"><h2>Preparações · Cardápio de Distribuição</h2><table><thead><tr><th>Refeição</th><th>Preparação</th><th>Rendimento pronto (g)</th><th>Peso da porção (g)</th><th>Nº de porções</th><th>Tempo total de preparo</th><th>Modo de preparo / equipamentos</th></tr></thead><tbody>${preparationRows}</tbody></table></section><section class="block"><h2>Ingredientes e medidas</h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Preparação</th><th>Quantidade cadastrada</th><th>Peso líquido</th><th>Peso bruto</th><th>FC</th><th>IC</th><th>Custo (R$)</th></tr></thead><tbody>${ingredientRows}</tbody></table></section><section class="block"><h2>Custos</h2><div class="fields"><label>Custo total do cardápio (R$)<input id="custoTotal" value="${e(salvo.custoTotal || '')}"></label><label>Custo por porção (R$)<input id="custoPorcao" value="${e(salvo.custoPorcao || '')}"></label><label>Data de referência dos preços<input type="date" id="dataPrecos" value="${e(salvo.dataPrecos || '')}"></label></div></section><section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="8">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${this.formatarNumero(total.fibras, 1)}</th><th>${this.formatarNumero(total.sodio, 1)}</th></tr></tbody></table></section><p class="footer">Nutricionista responsável pela elaboração: ____________________________________ &nbsp; CRN: __________________ &nbsp; Data: ____/____/______</p><div class="actions"><button type="button" id="saveSheet">Salvar ficha</button><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>
-const planId=${planIdJson};const monthKey=${mesJson};
+@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#172554;margin:16px}.top{display:flex;justify-content:space-between;border-bottom:2px solid #1a237e;padding-bottom:8px}.top h1{font-size:18px;margin:0;color:#1a237e}.note{padding:8px;margin:8px 0;background:#ecfdf5;border-left:4px solid #0f766e;font-size:10px;line-height:1.4}.block{margin:9px 0;break-inside:auto}.block h2{font-size:13px;margin:0 0 5px;color:#1a237e}.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:5px 0}label{display:grid;gap:3px;font-weight:700;font-size:10px}input,textarea,select{font:inherit;width:100%;min-height:23px;padding:4px;border:1px solid #94a3b8;border-radius:3px;background:white;color:#172554}table{width:100%;border-collapse:collapse;font-size:8px}th,td{border:1px solid #94a3b8;padding:3px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eef2ff}tr{break-inside:avoid}.meal-even td{background:#e2e8f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.subtotal th{background:#dbeafe}.grand-total th{background:#c7d2fe}.block small{display:block;margin-top:3px;color:#475569;font-size:8px}.edit-groups{margin-left:8px;padding:3px 7px;border:1px solid #1a237e;border-radius:4px;background:#eef2ff;color:#1a237e;font:10px Arial,sans-serif;cursor:pointer}.edit-groups[hidden],.preparation-cell[hidden]{display:none}.references{margin:12px 0 8px;padding:7px 9px;border-top:1px solid #94a3b8;color:#334155;font-size:8px;line-height:1.35;break-inside:avoid}.references h2{font-size:10px;margin:0 0 4px}.references ol{margin:0 0 4px;padding-left:16px}.references li{margin:0 0 2px}.references p{margin:4px 0 0}.references a{color:#1a237e}.footer{margin-top:16px;font-size:10px;color:#475569}.actions{position:fixed;right:12px;top:12px;display:flex;gap:6px}.actions button{padding:9px 14px;border:0;border-radius:6px;background:#1a237e;color:#fff;font-weight:700;cursor:pointer}.actions button:first-child{background:#0f766e}.actions button:disabled{opacity:.5}@media screen{body{padding-top:42px}}@media print{body{margin:0}.actions,.edit-groups{display:none}input,textarea,select{border:0;border-bottom:1px solid #cbd5e1;border-radius:0;padding:2px}select{appearance:none}thead{display:table-header-group}}
+</style></head><body><header class="top"><h1>Ficha Técnica do Cardápio · ${title}</h1><strong>${institution}</strong></header><p class="note">Preparações do Cardápio Mensal de Distribuição; associe os ingredientes da refeição a cada preparação. FC e IC são individuais por alimento. O tempo total corresponde à preparação. Confira os dados antes de salvar e imprimir. O travessão indica nutriente sem dado na base. Para a TACO, a gordura trans corresponde à soma de 18:1t e 18:2t.</p><section class="block"><h2>Identificação</h2><div class="fields"><label>Cardápio<input value="${title}" readonly></label><label class="month-control">Mês da distribuição<select id="monthChoice">${mesesHtml}</select></label><label>Nº de comensais<input id="comensais" value="${e(salvo.comensais || '')}"></label><label>Responsável / CRN<input id="responsavel" value="${e(salvo.responsavel || '')}"></label></div></section><section class="block"><h2>Preparações · Cardápio de Distribuição</h2><table><thead><tr><th>Refeição</th><th>Preparação</th><th>Rendimento pronto (g)</th><th>Peso da porção (g)</th><th>Nº de porções</th><th>Tempo total de preparo</th><th>Modo de preparo / equipamentos</th></tr></thead><tbody>${preparationRows}</tbody></table></section><section class="block"><h2>Ingredientes e medidas <button type="button" id="editPreparations" class="edit-groups" hidden>Editar vínculos de preparação</button></h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Preparação</th><th>Quantidade cadastrada</th><th>Peso líquido</th><th>Peso bruto</th><th>FC</th><th>IC</th><th>Custo (R$)</th></tr></thead><tbody id="ingredientRows">${ingredientRows}</tbody></table></section><section class="block"><h2>Custos</h2><div class="fields"><label>Custo total do cardápio (R$)<input id="custoTotal" value="${e(salvo.custoTotal || '')}"></label><label>Custo por porção (R$)<input id="custoPorcao" value="${e(salvo.custoPorcao || '')}"></label><label>Data de referência dos preços<input type="date" id="dataPrecos" value="${e(salvo.dataPrecos || '')}"></label></div></section><section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Gord. saturadas (g)</th><th>Gord. trans (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="10">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${nutrientValue(total.gordurasSaturadas)}</th><th>${nutrientValue(total.gordurasTrans)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${nutrientValue(total.fibras)}</th><th>${nutrientValue(total.sodio)}</th></tr></tbody></table></section>${referenciasHtml}<p class="footer">Nutricionista responsável pela elaboração: ____________________________________ &nbsp; CRN: __________________ &nbsp; Data: ____/____/______</p><div class="actions"><button type="button" id="saveSheet">Salvar ficha</button><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>
+const planId=${planIdJson};const monthKey=${mesJson};const initiallyGrouped=${JSON.stringify(initiallyGrouped)};
 const fields=row=>Object.fromEntries([...row.querySelectorAll('[data-field]')].map(input=>[input.dataset.field,input.value]));
+const ingredientBody=document.getElementById('ingredientRows');
+const originalIngredientRows=[...ingredientBody.querySelectorAll('tr[data-ingredient]')];
+const editPreparations=document.getElementById('editPreparations');
+function ungroupIngredients(){
+ originalIngredientRows.forEach(row=>{
+  const cell=row.querySelector('.preparation-cell');
+  cell.hidden=false;cell.rowSpan=1;cell.querySelector('select').disabled=false;
+ });
+ ingredientBody.replaceChildren(...originalIngredientRows);
+ editPreparations.hidden=true;
+}
+function groupIngredients(){
+ ungroupIngredients();
+ const groups=new Map();
+ ingredientBody.querySelectorAll('tr[data-ingredient]').forEach(row=>{
+  const preparation=row.querySelector('[data-field="preparacao"]').value;
+  const key=preparation?row.dataset.meal+'|'+preparation:row.dataset.ingredient;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(row);
+ });
+ groups.forEach(rows=>{
+  rows.forEach(row=>ingredientBody.append(row));
+  if(rows.length<2)return;
+  const cell=rows[0].querySelector('.preparation-cell');
+  cell.rowSpan=rows.length;cell.querySelector('select').disabled=true;
+  rows.slice(1).forEach(row=>row.querySelector('.preparation-cell').hidden=true);
+ });
+ editPreparations.hidden=false;
+}
+editPreparations.addEventListener('click',ungroupIngredients);
+if(initiallyGrouped)groupIngredients();
 document.getElementById('monthChoice').addEventListener('change',event=>{window.opener?.planoAlimentarInstance?.abrirFichaTecnicaPlano(planId,event.target.value,window)});
-document.getElementById('saveSheet').addEventListener('click',async()=>{const button=document.getElementById('saveSheet');const get=id=>document.getElementById(id).value;const data={comensais:get('comensais'),responsavel:get('responsavel'),custoTotal:get('custoTotal'),custoPorcao:get('custoPorcao'),dataPrecos:get('dataPrecos'),ingredientes:Object.fromEntries([...document.querySelectorAll('[data-ingredient]')].map(row=>[row.dataset.ingredient,fields(row)])),preparacoes:Object.fromEntries([...document.querySelectorAll('[data-preparation]')].map(row=>[row.dataset.preparation,fields(row)]))};button.disabled=true;button.textContent='Salvando...';try{await window.opener.planoAlimentarInstance.salvarFichaTecnicaPlano(planId,monthKey,data);button.textContent='Ficha salva'}catch(error){console.error(error);button.textContent='Salvar ficha';alert('Não foi possível salvar a ficha técnica.')}finally{button.disabled=false}});
+document.getElementById('saveSheet').addEventListener('click',async()=>{const button=document.getElementById('saveSheet');const get=id=>document.getElementById(id).value;const data={comensais:get('comensais'),responsavel:get('responsavel'),custoTotal:get('custoTotal'),custoPorcao:get('custoPorcao'),dataPrecos:get('dataPrecos'),ingredientes:Object.fromEntries([...document.querySelectorAll('[data-ingredient]')].map(row=>[row.dataset.ingredient,fields(row)])),preparacoes:Object.fromEntries([...document.querySelectorAll('[data-preparation]')].map(row=>[row.dataset.preparation,fields(row)]))};button.disabled=true;button.textContent='Salvando...';try{await window.opener.planoAlimentarInstance.salvarFichaTecnicaPlano(planId,monthKey,data);groupIngredients();button.textContent='Ficha salva'}catch(error){console.error(error);button.textContent='Salvar ficha';alert('Não foi possível salvar a ficha técnica.')}finally{button.disabled=false}});
 <\/script></body></html>`);
         janela.document.close();
     }
@@ -1039,7 +1111,7 @@ document.getElementById('saveSheet').addEventListener('click',async()=>{const bu
             throw new Error('Ficha técnica inválida.');
         }
         await setDoc(doc(db, 'planos_alimentares', this.userInfo.login, 'fichas_tecnicas', planoId), {
-            meses: { [monthKey]: dados }
+            meses: { [monthKey]: JSON.parse(JSON.stringify(dados)) }
         }, { merge: true });
         return true;
     }
@@ -1633,7 +1705,10 @@ loadSavedMonth();
     }
 
     getAlimentosIniciais() {
-        return ALIMENTOS_TACO;
+        return ALIMENTOS_TACO.map((alimento) => {
+            const acidosGraxos = ACIDOS_GRAXOS_TACO[alimento.codigoTaco];
+            return acidosGraxos ? { ...alimento, ...acidosGraxos } : alimento;
+        });
     }
 
     normalizarBusca(valor) {
@@ -1972,6 +2047,8 @@ loadSavedMonth();
             ? this.calcularGramasPorQuantidade(alimento, qtd)
             : Number(gramasManual || qtd || 0);
         const fator = gramas / 100;
+        const gordurasSaturadas = alimento.gordurasSaturadas ?? alimento.gorduraSaturada;
+        const gordurasTrans = alimento.gordurasTrans ?? alimento.gorduraTrans;
 
         return {
             gramas,
@@ -1979,8 +2056,8 @@ loadSavedMonth();
             carboidratos: Number(alimento.carboidratos || 0) * fator,
             proteinas: Number(alimento.proteinas || 0) * fator,
             gorduras: Number(alimento.gorduras || 0) * fator,
-            gordurasSaturadas: Number(alimento.gordurasSaturadas || alimento.gorduraSaturada || 0) * fator,
-            gordurasTrans: Number(alimento.gordurasTrans || alimento.gorduraTrans || 0) * fator,
+            gordurasSaturadas: gordurasSaturadas == null ? null : Number(gordurasSaturadas) * fator,
+            gordurasTrans: gordurasTrans == null ? null : Number(gordurasTrans) * fator,
             fibras: Number(alimento.fibras || 0) * fator,
             sodio: Number(alimento.sodio || 0) * fator
         };
@@ -2714,10 +2791,14 @@ loadSavedMonth();
                 <label style="font-size: 12px; color: #475569;">Gramatura por unidade
                     <input id="foodGramasUnidade" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex: 0,5" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;">
                 </label>
-                <label style="font-size: 12px; color: #475569;">kcal<input id="foodKcal" type="number" step="0.1" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
-                <label style="font-size: 12px; color: #475569;">Carb<input id="foodCarboidratos" type="number" step="0.1" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
-                <label style="font-size: 12px; color: #475569;">Prot<input id="foodProteinas" type="number" step="0.1" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
-                <label style="font-size: 12px; color: #475569;">Gord<input id="foodGorduras" type="number" step="0.1" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Energia (kcal/100 g)<input id="foodKcal" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Carboidratos (g/100 g)<input id="foodCarboidratos" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Proteínas (g/100 g)<input id="foodProteinas" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Gorduras (g/100 g)<input id="foodGorduras" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Gord. saturadas (g/100 g)<input id="foodGordurasSaturadas" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Gord. trans (g/100 g)<input id="foodGordurasTrans" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Fibras (g/100 g)<input id="foodFibras" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
+                <label style="font-size: 12px; color: #475569;">Sódio (mg/100 g)<input id="foodSodio" type="number" min="0" step="any" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;"></label>
                 <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px;">
                     <button id="btnCancelarAlimento" type="button" style="padding: 10px 14px; border: none; border-radius: 8px; background: #e2e8f0; color: #334155; cursor: pointer;">Cancelar</button>
                     <button id="btnSalvarAlimento" type="button" style="padding: 10px 16px; border: none; border-radius: 8px; background: #0f766e; color: white; cursor: pointer; font-weight: 600;">Salvar</button>
@@ -3010,6 +3091,8 @@ loadSavedMonth();
             { key: 'carboidratos', label: 'Carb' },
             { key: 'proteinas', label: 'Prot' },
             { key: 'gorduras', label: 'Gord' },
+            { key: 'gordurasSaturadas', label: 'Gord Sat' },
+            { key: 'gordurasTrans', label: 'Gord Trans' },
             { key: 'fibras', label: 'Fibras' },
             { key: 'sodio', label: 'Sodio' }
         ];
@@ -3017,6 +3100,12 @@ loadSavedMonth();
 
     normalizarAlimentoImportado(row) {
         const get = (...keys) => keys.map((key) => row[key]).find((value) => value !== undefined && value !== null && String(value).trim() !== '');
+        const optional = (...keys) => {
+            const raw = get(...keys);
+            if (raw === undefined || /^tr$/i.test(String(raw).trim())) return null;
+            const value = this.lerGramaturaDecimal(raw);
+            return Number.isFinite(value) ? value : null;
+        };
         const nome = String(get('Nome', 'nome') || '').trim();
         if (!nome) return null;
 
@@ -3029,8 +3118,10 @@ loadSavedMonth();
             carboidratos: Number(get('Carb', 'carboidratos') || 0),
             proteinas: Number(get('Prot', 'proteinas') || 0),
             gorduras: Number(get('Gord', 'gorduras') || 0),
-            fibras: Number(get('Fibras', 'fibras') || 0),
-            sodio: Number(get('Sodio', 'sodio') || 0),
+            gordurasSaturadas: optional('Gord Sat', 'gordurasSaturadas'),
+            gordurasTrans: optional('Gord Trans', 'gordurasTrans'),
+            fibras: optional('Fibras', 'fibras'),
+            sodio: optional('Sodio', 'sodio'),
             fonte: 'xlsx_importado',
             atualizado_por: this.userInfo.login,
             data_atualizacao: new Date().toISOString()
@@ -4035,8 +4126,8 @@ loadSavedMonth();
                                             <div><strong>Lipídios</strong><br>${this.formatarNumero(detalhes.gorduras || 0)} g</div>
                                             <div><strong>Fibras</strong><br>${this.formatarNumero(detalhes.fibras || 0)} g</div>
                                             <div><strong>Sódio</strong><br>${this.formatarNumero(detalhes.sodio || 0)} mg</div>
-                                            <div><strong>Gord. saturada</strong><br>${this.formatarNumero(detalhes.gordurasSaturadas || 0)} g</div>
-                                            <div><strong>Gord. trans</strong><br>${this.formatarNumero(detalhes.gordurasTrans || 0)} g</div>
+                                            <div><strong>Gord. saturada</strong><br>${detalhes.gordurasSaturadas == null ? '—' : `${this.formatarNumero(detalhes.gordurasSaturadas)} g`}</div>
+                                            <div><strong>Gord. trans</strong><br>${detalhes.gordurasTrans == null ? '—' : `${this.formatarNumero(detalhes.gordurasTrans)} g`}</div>
                                         </div>
                                     </div>
                                 </section>`;
@@ -4087,7 +4178,11 @@ loadSavedMonth();
             kcal: document.getElementById('foodKcal')?.value || '',
             carboidratos: document.getElementById('foodCarboidratos')?.value || '',
             proteinas: document.getElementById('foodProteinas')?.value || '',
-            gorduras: document.getElementById('foodGorduras')?.value || ''
+            gorduras: document.getElementById('foodGorduras')?.value || '',
+            gordurasSaturadas: document.getElementById('foodGordurasSaturadas')?.value || '',
+            gordurasTrans: document.getElementById('foodGordurasTrans')?.value || '',
+            fibras: document.getElementById('foodFibras')?.value || '',
+            sodio: document.getElementById('foodSodio')?.value || ''
         };
     }
 
@@ -4105,12 +4200,16 @@ loadSavedMonth();
         setValue('foodCarboidratos', dados.carboidratos);
         setValue('foodProteinas', dados.proteinas);
         setValue('foodGorduras', dados.gorduras);
+        setValue('foodGordurasSaturadas', dados.gordurasSaturadas);
+        setValue('foodGordurasTrans', dados.gordurasTrans);
+        setValue('foodFibras', dados.fibras);
+        setValue('foodSodio', dados.sodio);
         this.atualizarCampoGramaturaAlimento();
     }
 
     limparFormularioAlimento() {
         this.alimentoEditandoId = null;
-        ['foodNome', 'foodCategoria', 'foodUnidade', 'foodGramasUnidade', 'foodKcal', 'foodCarboidratos', 'foodProteinas', 'foodGorduras'].forEach((id) => {
+        ['foodNome', 'foodCategoria', 'foodUnidade', 'foodGramasUnidade', 'foodKcal', 'foodCarboidratos', 'foodProteinas', 'foodGorduras', 'foodGordurasSaturadas', 'foodGordurasTrans', 'foodFibras', 'foodSodio'].forEach((id) => {
             const input = document.getElementById(id);
             if (input) input.value = '';
         });
@@ -4131,6 +4230,10 @@ loadSavedMonth();
         document.getElementById('foodCarboidratos').value = alimento.carboidratos || '';
         document.getElementById('foodProteinas').value = alimento.proteinas || '';
         document.getElementById('foodGorduras').value = alimento.gorduras || '';
+        document.getElementById('foodGordurasSaturadas').value = alimento.gordurasSaturadas ?? alimento.gorduraSaturada ?? '';
+        document.getElementById('foodGordurasTrans').value = alimento.gordurasTrans ?? alimento.gorduraTrans ?? '';
+        document.getElementById('foodFibras').value = alimento.fibras ?? '';
+        document.getElementById('foodSodio').value = alimento.sodio ?? '';
         this.atualizarCampoGramaturaAlimento();
     }
 
@@ -4178,6 +4281,22 @@ loadSavedMonth();
             return;
         }
 
+        const nutrientesOpcionais = {};
+        for (const [campo, id] of Object.entries({
+            gordurasSaturadas: 'foodGordurasSaturadas',
+            gordurasTrans: 'foodGordurasTrans',
+            fibras: 'foodFibras',
+            sodio: 'foodSodio'
+        })) {
+            const raw = String(document.getElementById(id)?.value ?? '').trim();
+            const valor = raw ? this.lerGramaturaDecimal(raw) : null;
+            if (raw && (!Number.isFinite(valor) || valor < 0)) {
+                alert(`Informe um valor válido para ${campo}.`);
+                return;
+            }
+            nutrientesOpcionais[campo] = valor;
+        }
+
         const payload = {
             nome,
             categoria,
@@ -4187,11 +4306,18 @@ loadSavedMonth();
             carboidratos: Number(document.getElementById('foodCarboidratos')?.value || 0),
             proteinas: Number(document.getElementById('foodProteinas')?.value || 0),
             gorduras: Number(document.getElementById('foodGorduras')?.value || 0),
-            fibras: 0,
-            sodio: 0,
+            ...nutrientesOpcionais,
             atualizado_por: this.userInfo.login,
             data_atualizacao: new Date().toISOString()
         };
+
+        const anterior = this.alimentosBase.find((item) => item.id === this.alimentoEditandoId);
+        if (anterior?.fonte_composicao_lipidica &&
+            (anterior.gordurasSaturadas !== payload.gordurasSaturadas || anterior.gordurasTrans !== payload.gordurasTrans)) {
+            payload.fonte_composicao_lipidica = 'Cadastro manual';
+            payload.codigo_taco_composicao_lipidica = null;
+            payload.criterio_gordurasTrans = null;
+        }
 
         if (this.alimentoEditandoId) {
             await updateDoc(doc(db, 'base_alimentos_nutricionais', this.alimentoEditandoId), payload);
