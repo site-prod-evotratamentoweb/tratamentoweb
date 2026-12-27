@@ -84,7 +84,7 @@ export class PlanoAlimentarCliente {
             } else {
                 const snapshot = await getDoc(doc(db, 'planos_alimentares', nutricionistaLogin));
                 this.planosList = Object.entries(snapshot.data()?.plano_geral || {})
-                    .map(([id, data]) => ({ id, ...data }));
+                    .map(([id, data]) => ({ ...data, id }));
             }
             
         } catch (error) {

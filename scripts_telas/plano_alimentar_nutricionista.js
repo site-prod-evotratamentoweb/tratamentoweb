@@ -6,6 +6,7 @@ import { criarNavegador } from './0_complementos_menu_navegacao.js';
 import { ALIMENTOS_TACO } from './base_alimentos_taco.js';
 import { ACIDOS_GRAXOS_TACO } from './base_acidos_graxos_taco.js';
 import { quantidadeTotalInstitucional } from './quantidade_institucional.js';
+import { obterIdCicloPlano, expandirDistribuicaoMensal, compactarDistribuicaoMensal, encontrarFichaTecnica } from './plano_alimentar_ciclos.js';
 import { 
     db,
     collection, 
@@ -18,8 +19,6 @@ import {
     updateDoc,
     getDoc,
     setDoc,
-    FieldPath,
-    deleteField,
     runTransaction,
     apiAutenticada
 } from '../0_firebase_api_config.js';
@@ -245,8 +244,16 @@ export class PlanoAlimentarNutricionista {
             const snapshot = await transaction.get(ref);
             const plans = { ...(snapshot.data()?.plano_geral || {}) };
             if (data === null) delete plans[id];
-            else plans[id] = { ...(plans[id] || {}), ...data };
-            transaction.set(ref, { plano_geral: plans }, { merge: true });
+            else {
+                const updated = { ...(plans[id] || {}), ...data };
+                const cycleId = obterIdCicloPlano(updated);
+                delete updated.cicloId;
+                if (cycleId) updated.id = cycleId;
+                else delete updated.id;
+                plans[id] = updated;
+            }
+            if (snapshot.exists()) transaction.update(ref, { plano_geral: plans });
+            else transaction.set(ref, { plano_geral: plans });
         });
     }
 
@@ -952,16 +959,13 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         janela.document.close();
 
         let dados;
-        let fichaSalva;
         let alimentosBase;
         try {
-            const [snapshot, fichaSnapshot, alimentosSnapshot] = await Promise.all([
+            const [snapshot, alimentosSnapshot] = await Promise.all([
                 getDoc(doc(db, 'planos_alimentares', this.userInfo.login)),
-                getDoc(doc(db, 'planos_alimentares', this.userInfo.login, 'fichas_tecnicas', planoId)),
                 getDocs(collection(db, 'base_alimentos_nutricionais'))
             ]);
             dados = snapshot.exists() ? snapshot.data() : {};
-            fichaSalva = fichaSnapshot.exists() ? fichaSnapshot.data() : {};
             alimentosBase = alimentosSnapshot.docs.filter((item) => item.id !== '_configuracoes_alimentos').map((item) => item.data());
         } catch (error) {
             console.error('Falha ao carregar a ficha técnica.', error);
@@ -972,6 +976,9 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         const meses = Object.keys(distribuicao).filter((key) => /^\d{4}-\d{2}$/.test(key)).sort();
         const mes = monthKey && meses.includes(monthKey) ? monthKey : (meses.at(-1) || new Date().toISOString().slice(0, 7));
         const ciclo = Number(this.normalizarBusca(plano.titulo_exibicao || '').match(/(?:^|[^a-z0-9])c\s*0?(10|[1-9])(?=$|[^0-9])/)?.[1] || 0);
+        const cycleId = plano.cicloId || obterIdCicloPlano(plano);
+        const salvo = encontrarFichaTecnica(dados.fichas_tecnicas, cycleId, mes)?.[1] || {};
+        const distribuicaoDiaria = expandirDistribuicaoMensal(distribuicao[mes], mes);
         const foodName = (value) => String(value || '').trim().toLocaleLowerCase('pt-BR');
         const foodByName = new Map();
         alimentosBase.forEach((item) => {
@@ -1008,7 +1015,7 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         });
         const preparacoes = [];
         const porId = new Map();
-        for (const [dia, valores] of Object.entries(distribuicao[mes] || {}).sort(([a], [b]) => Number(a) - Number(b))) {
+        for (const [dia, valores] of Object.entries(distribuicaoDiaria).sort(([a], [b]) => Number(a) - Number(b))) {
             if (!/^\d{1,2}$/.test(dia) || (ciclo && ((Number(dia) - 1) % 10) + 1 !== ciclo)) continue;
             for (const refeicao of refeicoes) {
                 for (const linha of String(valores?.[refeicao.id] || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean)) {
@@ -1023,7 +1030,6 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
                 }
             }
         }
-        const salvo = fichaSalva.meses?.[mes] || {};
         const e = (value) => this.escapeHtml(value);
         const nutrientValue = (value) => value == null || !Number.isFinite(Number(value)) ? '—' : this.formatarNumero(value, 1);
         const mesesHtml = [...new Set([...meses, mes])].sort().reverse()
@@ -1035,8 +1041,13 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
             const values = salvo.ingredientes?.[key] || {};
             const options = preparacoes.filter((item) => item.refeicaoId === refeicao.id)
                 .map((item) => `<option value="${e(item.id)}"${values.preparacao === item.id ? ' selected' : ''}>${e(item.nome)}</option>`).join('');
-            const preparationName = preparacoes.find((item) => item.id === values.preparacao)?.nome || '';
-            return `<tr class="${mealIndex % 2 ? 'meal-even' : ''}" data-meal="${e(refeicao.id)}" data-ingredient="${e(key)}"><td>${e(refeicao.titulo)}</td><td>${name}</td><td class="preparation-cell"><select data-field="preparacao" aria-label="Preparação de ${name}"><option value="">Selecione</option>${options}</select><span class="preparation-print-value" aria-hidden="true">${e(preparationName)}</span></td><td>${e(details.quantidadeTexto || opcao.texto)}</td><td>${this.formatarNumero(details.gramas || 0, 1)} g</td><td><input data-field="pesoBruto" value="${e(values.pesoBruto || '')}" aria-label="Peso bruto de ${name}"></td><td><input data-field="fc" value="${e(values.fc || '')}" aria-label="Fator de correção de ${name}"></td><td><input data-field="ic" value="${e(values.ic || '')}" aria-label="Índice de cocção de ${name}"></td><td><input data-field="custo" value="${e(values.custo || '')}" aria-label="Custo de ${name}"></td></tr>`;
+            const storedPreparation = String(values.preparacao || '');
+            const listed = preparacoes.some((item) => item.id === storedPreparation);
+            const legacyOption = storedPreparation && !listed
+                ? `<option value="${e(storedPreparation)}" selected>Outra data do ciclo · ${e(storedPreparation.split('|').slice(1).join('|'))}</option>` : '';
+            const preparationName = preparacoes.find((item) => item.id === storedPreparation)?.nome
+                || storedPreparation.split('|').slice(1).join('|');
+            return `<tr class="${mealIndex % 2 ? 'meal-even' : ''}" data-meal="${e(refeicao.id)}" data-ingredient="${e(key)}"><td>${e(refeicao.titulo)}</td><td>${name}</td><td class="preparation-cell"><select data-field="preparacao" aria-label="Preparação de ${name}"><option value="">Selecione</option>${options}${legacyOption}</select><span class="preparation-print-value" aria-hidden="true">${e(preparationName)}</span></td><td>${e(details.quantidadeTexto || opcao.texto)}</td><td>${this.formatarNumero(details.gramas || 0, 1)} g</td><td><input data-field="pesoBruto" value="${e(values.pesoBruto || '')}" aria-label="Peso bruto de ${name}"></td><td><input data-field="fc" value="${e(values.fc || '')}" aria-label="Fator de correção de ${name}"></td><td><input data-field="ic" value="${e(values.ic || '')}" aria-label="Índice de cocção de ${name}"></td><td><input data-field="custo" value="${e(values.custo || '')}" aria-label="Custo de ${name}"></td></tr>`;
         })).join('') || '<tr><td colspan="9">Sem alimentos cadastrados no cardápio.</td></tr>';
         const preparationRows = preparacoes.map((item) => {
             const values = salvo.preparacoes?.[item.id] || {};
@@ -1189,32 +1200,47 @@ document.getElementById('saveSheet').addEventListener('click',async()=>{const bu
     }
 
     async salvarFichaTecnicaPlano(planoId, monthKey, dados) {
-        if (!this.isOrganizationPatientSelected() || !this.planosList.some((plano) => plano.id === planoId) || !/^\d{4}-\d{2}$/.test(monthKey)) {
+        const plano = this.planosList.find((item) => item.id === planoId);
+        const cycleId = plano?.cicloId || obterIdCicloPlano(plano);
+        if (!this.isOrganizationPatientSelected() || !plano || !cycleId || !/^\d{4}-\d{2}$/.test(monthKey)) {
             throw new Error('Ficha técnica inválida.');
         }
         const ficha = typeof dados === 'string' ? JSON.parse(dados) : JSON.parse(JSON.stringify(dados));
-        const fichaRef = doc(db, 'planos_alimentares', this.userInfo.login, 'fichas_tecnicas', planoId);
-        const anterior = await getDoc(fichaRef);
-        if (!anterior.exists()) await setDoc(fichaRef, { meses: {} });
-        const fields = [];
-        const add = (path, value) => fields.push(new FieldPath('meses', monthKey, ...path), value);
-        for (const key of ['custoTotal', 'custoPorcao', 'dataPrecos']) {
-            add([key], String(ficha[key] ?? ''));
-        }
-        for (const [group, allowed] of Object.entries({
-            ingredientes: ['preparacao', 'pesoBruto', 'fc', 'ic', 'custo'],
-            preparacoes: ['rendimento', 'pesoPorcao', 'tempo', 'modo', 'equipamentos']
-        })) {
-            const current = ficha[group] && typeof ficha[group] === 'object' ? ficha[group] : {};
-            const previous = anterior.data()?.meses?.[monthKey]?.[group] || {};
-            for (const oldKey of Object.keys(previous)) {
-                if (!(oldKey in current)) add([group, oldKey], deleteField());
-            }
-            for (const [rowKey, row] of Object.entries(current)) {
-                for (const key of allowed) add([group, rowKey, key], String(row?.[key] ?? ''));
-            }
-        }
-        await updateDoc(fichaRef, ...fields);
+        const ref = doc(db, 'planos_alimentares', this.userInfo.login);
+        await runTransaction(db, async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            if (!snapshot.exists()) throw new Error('Cardápio geral não encontrado.');
+            const fichas = { ...(snapshot.data()?.fichas_tecnicas || {}) };
+            const existente = encontrarFichaTecnica(fichas, cycleId, monthKey);
+            const key = existente?.[0] || `${new Date().toISOString()}_${cycleId}`;
+            const anterior = existente?.[1] || {};
+            const entry = {
+                ...anterior,
+                id: cycleId,
+                titulo_exibicao: String(plano.titulo_exibicao || `Cardápio ${cycleId}`).replace(/^Cardápio\s*/i, 'Ficha Técnica '),
+                mes: monthKey,
+                custoTotal: String(ficha.custoTotal ?? ''),
+                custoPorcao: String(ficha.custoPorcao ?? ''),
+                dataPrecos: String(ficha.dataPrecos ?? ''),
+                ingredientes: Object.fromEntries(Object.entries(ficha.ingredientes || {}).map(([rowKey, row]) => [rowKey, {
+                    preparacao: String(row?.preparacao ?? ''),
+                    pesoBruto: String(row?.pesoBruto ?? ''),
+                    fc: String(row?.fc ?? ''),
+                    ic: String(row?.ic ?? ''),
+                    custo: String(row?.custo ?? '')
+                }])),
+                preparacoes: { ...(anterior.preparacoes || {}), ...Object.fromEntries(Object.entries(ficha.preparacoes || {}).map(([rowKey, row]) => [rowKey, {
+                    ...(anterior.preparacoes?.[rowKey]?.porcoes ? { porcoes: anterior.preparacoes[rowKey].porcoes } : {}),
+                    rendimento: String(row?.rendimento ?? ''),
+                    pesoPorcao: String(row?.pesoPorcao ?? ''),
+                    tempo: String(row?.tempo ?? ''),
+                    modo: String(row?.modo ?? ''),
+                    equipamentos: String(row?.equipamentos ?? '')
+                }])) }
+            };
+            fichas[key] = entry;
+            transaction.update(ref, { fichas_tecnicas: fichas });
+        });
         return true;
     }
 
@@ -1485,7 +1511,9 @@ loadSavedMonth();
         if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(monthKey)) return null;
         const distributionRef = doc(db, 'planos_alimentares', String(this.userInfo.login || '').trim());
         const snapshot = await getDoc(distributionRef);
-        return snapshot.exists() ? (snapshot.data()?.plano_mensal_distribuicao?.[monthKey] || null) : null;
+        return snapshot.exists()
+            ? expandirDistribuicaoMensal(snapshot.data()?.plano_mensal_distribuicao?.[monthKey], monthKey)
+            : null;
     }
 
     async salvarDistribuicaoMensalOrganizacao(monthKey, dates) {
@@ -1494,18 +1522,18 @@ loadSavedMonth();
             const login = String(this.userInfo.login || '').trim();
             if (!login || login.includes('/')) throw new Error('Login da nutricionista inválido para salvar a distribuição.');
             const distributionRef = doc(db, 'planos_alimentares', login);
-            const snapshot = await getDoc(distributionRef);
-            const storedMonths = snapshot.exists() ? snapshot.data()?.plano_mensal_distribuicao : null;
-            const currentMonths = storedMonths && typeof storedMonths === 'object' && !Array.isArray(storedMonths) ? storedMonths : {};
             const allowedMeals = new Set(this.getRefeicoesPlano().map((meal) => meal.id));
             const cleanDates = Object.fromEntries(Object.entries(dates || {})
                 .filter(([day]) => /^\d{1,2}$/.test(day))
                 .map(([day, mealValues]) => [day, Object.fromEntries(Object.entries(mealValues || {})
                     .filter(([mealId]) => allowedMeals.has(mealId))
                     .map(([mealId, value]) => [mealId, String(value ?? '')]))]));
-            await setDoc(distributionRef, {
-                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: cleanDates }
-            }, { merge: true });
+            const compact = compactarDistribuicaoMensal(cleanDates);
+            await runTransaction(db, async (transaction) => {
+                const snapshot = await transaction.get(distributionRef);
+                if (snapshot.exists()) transaction.update(distributionRef, { [`plano_mensal_distribuicao.${monthKey}`]: compact });
+                else transaction.set(distributionRef, { plano_mensal_distribuicao: { [monthKey]: compact } });
+            });
             return true;
         } catch (error) {
             console.error('Falha ao salvar o Cardápio Mensal de Distribuição.', error);
@@ -4579,7 +4607,7 @@ loadSavedMonth();
             if (this.isOrganizationPatientSelected() || this.isGeneralPlanForPatient()) {
                 const snapshot = await getDoc(doc(db, 'planos_alimentares', nutricionistaLogin));
                 const geral = snapshot.exists() ? snapshot.data()?.plano_geral : {};
-                this.planosList = Object.entries(geral || {}).map(([id, data]) => ({ id, ...data }));
+                this.planosList = Object.entries(geral || {}).map(([id, data]) => ({ ...data, id, cicloId: obterIdCicloPlano(data) }));
                 this.renderizarPlanosContainer();
                 return;
             }
