@@ -1109,10 +1109,10 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .month-days .day.blank{border:0;background:#fff}
 .month-days .day h2{display:flex;justify-content:space-between;gap:1mm;margin:0 0 1mm;color:#1a237e;font-size:10pt;flex:0 0 auto}
 .cycle{font-size:7.5pt;color:#475569}
-.distribution-meal{display:flex;flex:none;flex-direction:column;height:max-content;min-height:max-content;margin:.25mm 0;font-size:8pt;line-height:1.15}
+.distribution-meal{display:flex;flex:none;flex-direction:column;height:max-content;min-height:max-content;margin:.25mm 0;font-size:9pt;line-height:1.15}
 .distribution-meal strong{display:block;flex:0 0 auto;color:#334155;font-weight:700}.distribution-meal.shaded{background:#e2e8f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.distribution-meal.shaded textarea{background:transparent}
-.distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:8pt/10pt Arial,sans-serif;color:#172554}
-.distribution-meal-print{display:none;min-height:0;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:8pt/10pt Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:9pt/11pt Arial,sans-serif;color:#172554}
+.distribution-meal-print{display:none;min-height:0;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:9pt/11pt Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 .distribution-meal textarea:disabled{background:#f1f5f9;color:#64748b;font-style:italic}
 body.measuring-print .month-page{width:281mm;height:194mm;min-height:0;max-width:none;margin:0;padding:0;box-shadow:none}
 body.measuring-print .month-days{min-height:0}
@@ -1120,7 +1120,7 @@ body.measuring-print .month-days .day{padding:1mm}
 body.measuring-print .month-days .day h2{font-size:10pt}
 body.measuring-print .cycle{font-size:7.5pt}
 body.measuring-print .weekdays .dow{padding:1mm .5mm;font-size:8pt}
-body.measuring-print .distribution-meal{margin:.25mm 0;font-size:8pt;line-height:1.15}
+body.measuring-print .distribution-meal{margin:.25mm 0;font-size:9pt;line-height:1.15}
 body.measuring-print .distribution-meal textarea{display:none}
 body.measuring-print .distribution-meal-print{display:block}
 @media screen{body{padding:12px}.month-page{height:auto;min-height:190mm;max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}.month-days{min-height:160mm}.weekdays .dow{padding:6px;font-size:13px}.month-days .day{padding:5px}.month-days .day h2{font-size:14px}.cycle{font-size:10px}.distribution-meal{font-size:12px;line-height:1.2;margin:2px 0}.distribution-meal textarea{padding:4px;font-size:12px;line-height:15px}.print-overflow-page{display:none}}
