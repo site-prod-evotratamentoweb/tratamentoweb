@@ -14,7 +14,9 @@ import {
     getDoc,
     setDoc,
     runTransaction,
-    serverTimestamp
+    serverTimestamp,
+    FieldPath,
+    deleteField
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import {
     getAuth,
@@ -217,6 +219,8 @@ export {
     setDoc,
     runTransaction,
     serverTimestamp,
+    FieldPath,
+    deleteField,
 
     signInWithEmailAndPassword,
     signOut,
