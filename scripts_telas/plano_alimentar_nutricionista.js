@@ -1102,6 +1102,7 @@ ${saltReferenceHtml}
 @media print{.sheet-page:nth-of-type(2) table{font-size:9.5px;line-height:1.055}.sheet-page:nth-of-type(2) th,.sheet-page:nth-of-type(2) td{padding:1px 2.5px}.sheet-page:nth-of-type(2) input,.sheet-page:nth-of-type(2) select{font-size:9px;line-height:1}.sheet-page:nth-of-type(2) .preparation-cell select{display:none}.sheet-page:nth-of-type(2) .preparation-print-value{display:block;font-size:10px;line-height:1.05;color:#172554}}
 @media print{.sheet-page:nth-of-type(3) table{font-size:8.5px;line-height:1.08}.sheet-page:nth-of-type(3) th,.sheet-page:nth-of-type(3) td{padding:1px 1.5px}.sheet-page:nth-of-type(3) .references{font-size:8px;line-height:1.1}.sheet-page:nth-of-type(3) .references h2{font-size:10px}}
 @media print{.sheet-page table tbody td.meal-print-group{vertical-align:middle;text-align:center;font-weight:700}}
+@media print{.sheet-page:nth-of-type(1) .block+.block{padding-top:5px}.sheet-page:nth-of-type(3) .references{margin-top:10px}}
 </style></head><body><article class="sheet-page">${sheetHeader(1)}<section class="block preparation-block"><h2>Preparações · Cardápio de Distribuição (1 porção)</h2><table class="preparation-table"><colgroup><col style="width:9%"><col style="width:14%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:40%"><col style="width:18%"></colgroup><thead><tr><th>Refeição</th><th>Preparação</th><th>Rendimento<br>pronto (g)</th><th>Peso da<br>porção (g)</th><th>Tempo total<br>de preparo</th><th>Modo de preparo</th><th>Equipamentos</th></tr></thead><tbody>${preparationRows}</tbody></table></section><section class="block"><h2>Custos</h2>${costNoteHtml}<div class="fields"><label>Custo total do cardápio (R$)<input id="custoTotal" value="${e(salvo.custoTotal || '')}"></label><label>Custo por porção (R$)<input id="custoPorcao" value="${e(salvo.custoPorcao || '')}"></label><label>Data de referência dos preços<input type="date" id="dataPrecos" value="${e(salvo.dataPrecos || '')}"></label></div></section></article><article class="sheet-page">${sheetHeader(2)}<section class="block"><h2>Ingredientes e medidas</h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Preparação</th><th>Quantidade cadastrada</th><th>Peso líquido</th><th>Peso bruto</th><th>FC</th><th>IC</th><th>Custo (R$)</th></tr></thead><tbody id="ingredientRows">${ingredientRows}</tbody></table></section></article><article class="sheet-page">${sheetHeader(3)}<section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Gord. saturadas (g)</th><th>Gord. trans (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="10">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${nutrientValue(total.gordurasSaturadas)}</th><th>${nutrientValue(total.gordurasTrans)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${nutrientValue(total.fibras)}</th><th>${nutrientValue(total.sodio)}</th></tr></tbody></table></section>${referenciasHtml}</article><div class="actions"><label class="month-control">Mês <select id="monthChoice">${mesesHtml}</select></label><button type="button" id="saveSheet">Salvar ficha</button><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>
 const planId=${planIdJson};const monthKey=${mesJson};
 const fields=row=>Object.fromEntries([...row.querySelectorAll('[data-field]')].map(input=>[input.dataset.field,input.value]));
@@ -1151,10 +1152,13 @@ function groupMealLabels(){
  document.querySelectorAll('.sheet-page table tbody').forEach(body=>{
   let group=[];
   const finish=()=>{
-   if(group.length>1){
+   if(group.length){
     const cell=group[0].cells[0];
-    cell.rowSpan=group.length;cell.classList.add('meal-print-group');
-    group.slice(1).forEach(row=>{row.cells[0].hidden=true});
+    cell.classList.add('meal-print-group');
+    if(group.length>1){
+     cell.rowSpan=group.length;
+     group.slice(1).forEach(row=>{row.cells[0].hidden=true});
+    }
    }
    group=[];
   };
