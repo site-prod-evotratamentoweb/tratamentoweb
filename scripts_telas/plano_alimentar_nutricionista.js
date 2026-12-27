@@ -1069,6 +1069,7 @@ document.getElementById('saveSheet').addEventListener('click',async()=>{const bu
             .replace(/^Instituição\s*:?\s*/i, '').trim();
         const institution = this.escapeHtml(institutionName);
         const organizationType = String(this.organizationConfig?.tipo_org || '').trim();
+        const organizationAddress = String(this.organizationConfig?.endereco_org || '').trim();
         const html = `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -1099,9 +1100,7 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .institution-block{text-align:right}
 .institution{display:block;text-align:right;font-size:9pt;color:#1a237e}
 .institution-kind{font-size:7pt;font-weight:700;color:inherit}
-.institution-address{display:block;margin-top:.5mm}
-.institution-address-input{display:block;width:100%;height:6mm;resize:vertical;padding:.3mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:white;color:#1a237e;text-align:right;font:700 7pt/1.15 Arial,sans-serif}
-.institution-address-print{display:none;white-space:pre-wrap;overflow-wrap:anywhere;color:#1a237e;text-align:right;font-size:7pt;font-weight:700;line-height:1.15}
+.institution-address{display:block;margin-top:.5mm;white-space:pre-wrap;overflow-wrap:anywhere;color:#1a237e;text-align:right;font-size:7pt;font-weight:700;line-height:1.15}
 .page-number{text-align:right;font-size:8pt;color:#475569;padding-top:1mm}
 .weekdays,.month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
 .weekdays .dow{display:flex;align-items:center;justify-content:center;padding:1mm .5mm;text-align:center;background:#eef2ff;color:#1a237e;font-weight:700;font-size:8pt}
@@ -1115,7 +1114,7 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:8pt/1.2 Arial,sans-serif;color:#172554}
 .distribution-meal textarea:disabled{background:#f1f5f9;color:#64748b;font-style:italic}
 @media screen{body{padding:12px}.month-page{max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}.weekdays .dow{padding:6px;font-size:13px}.month-days .day{padding:5px}.month-days .day h2{font-size:14px}.cycle{font-size:10px}.distribution-meal{font-size:12px;line-height:1.2;margin:2px 0}.distribution-meal textarea{padding:4px;font-size:12px;line-height:1.25}}
-@media print{.controls{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.institution-address-input{display:none}.institution-address-print{display:block}.distribution-meal textarea{border:.15mm solid #cbd5e1}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{.controls{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{border:.15mm solid #cbd5e1}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -1128,8 +1127,8 @@ const logo=${JSON.stringify(logo)};
 const nutritionistLogo=${JSON.stringify(nutritionistLogo)};
 const institution=${JSON.stringify(institution)};
 const organizationType=${JSON.stringify(organizationType).replace(/</g, '\\u003c')};
+const institutionAddress=${JSON.stringify(organizationAddress).replace(/</g, '\\u003c')};
 const calendar=document.getElementById("calendar");
-let institutionAddress="";
 const pad=n=>String(n).padStart(2,"0");
 const weekdays=["Segunda-feira","Ter&ccedil;a-feira","Quarta-feira","Quinta-feira","Sexta-feira","S&aacute;bado","Domingo"];
 const esc=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -1196,31 +1195,15 @@ function render(){
   kind.className="institution-kind";
   kind.textContent=organizationType?" ("+organizationType+")":"";
   if(organizationType)name.append(kind);
-  const label=document.createElement("label");
-  label.className="institution-address";
-  const field=document.createElement("textarea");
-  field.className="institution-address-input";
-  field.setAttribute("aria-label","Endereço da ILPI");
-  field.rows=2;
-  field.maxLength=180;
-  field.placeholder="Digite o endereço da ILPI";
-  field.value=institutionAddress;
-  const printed=document.createElement("span");
-  printed.className="institution-address-print";
-  printed.textContent=institutionAddress;
-  label.append(field,printed);
-  block.insertBefore(label,block.querySelector(".page-number"));
+  if(institutionAddress){
+   const address=document.createElement("span");
+   address.className="institution-address";
+   address.textContent=institutionAddress;
+   block.insertBefore(address,block.querySelector(".page-number"));
+  }
  });
  fitAllMealFields();
 }
-function syncInstitutionAddress(value){
- institutionAddress=String(value||"").slice(0,180);
- calendar.querySelectorAll(".institution-address-input").forEach(field=>{if(field!==document.activeElement)field.value=institutionAddress});
- calendar.querySelectorAll(".institution-address-print").forEach(field=>{field.textContent=institutionAddress});
-}
-calendar.addEventListener("input",event=>{
- if(event.target.matches(".institution-address-input"))syncInstitutionAddress(event.target.value);
-});
 function requestedMealLines(field){return Math.max(1,field.value.split(String.fromCharCode(10)).length)}
 function mealRowMetrics(field){
  const style=getComputedStyle(field);
@@ -1275,9 +1258,8 @@ async function loadSavedMonth(){
  try{
   const saved=await window.opener?.planoAlimentarInstance?.carregarDistribuicaoMensalOrganizacao(monthKey);
   if(!saved||document.getElementById("monthChoice").value!==monthKey)return;
-  syncInstitutionAddress(saved.endereco);
   calendar.querySelectorAll("textarea[data-day]").forEach(field=>{
-   const value=saved.dias?.[field.dataset.day]?.[field.dataset.meal];
+   const value=saved[field.dataset.day]?.[field.dataset.meal];
    if(typeof value==="string")field.value=value;
   });
   fitAllMealFields();
@@ -1296,7 +1278,7 @@ document.getElementById("saveDistribution").addEventListener("click",async()=>{
  button.disabled=true;
  button.textContent="Salvando...";
  try{
-  const saved=await window.opener?.planoAlimentarInstance?.salvarDistribuicaoMensalOrganizacao(document.getElementById("monthChoice").value,data,institutionAddress);
+  const saved=await window.opener?.planoAlimentarInstance?.salvarDistribuicaoMensalOrganizacao(document.getElementById("monthChoice").value,data);
   button.disabled=false;
   button.textContent=saved?"Distribui&ccedil;&atilde;o salva":"Salvar distribui&ccedil;&atilde;o";
  }catch(error){
@@ -1319,14 +1301,10 @@ loadSavedMonth();
         if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(monthKey)) return null;
         const distributionRef = doc(db, 'planos_alimentares', String(this.userInfo.login || '').trim());
         const snapshot = await getDoc(distributionRef);
-        const dados = snapshot.exists() ? snapshot.data() : {};
-        return {
-            dias: dados.plano_mensal_distribuicao?.[monthKey] || {},
-            endereco: String(dados.endereco_cardapio_distribuicao || '')
-        };
+        return snapshot.exists() ? (snapshot.data()?.plano_mensal_distribuicao?.[monthKey] || null) : null;
     }
 
-    async salvarDistribuicaoMensalOrganizacao(monthKey, dates, endereco = '') {
+    async salvarDistribuicaoMensalOrganizacao(monthKey, dates) {
         if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(monthKey)) return false;
         try {
             const login = String(this.userInfo.login || '').trim();
@@ -1342,8 +1320,7 @@ loadSavedMonth();
                     .filter(([mealId]) => allowedMeals.has(mealId))
                     .map(([mealId, value]) => [mealId, String(value ?? '')]))]));
             await setDoc(distributionRef, {
-                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: cleanDates },
-                endereco_cardapio_distribuicao: String(endereco ?? '').trim().slice(0, 180)
+                plano_mensal_distribuicao: { ...currentMonths, [monthKey]: cleanDates }
             }, { merge: true });
             return true;
         } catch (error) {
