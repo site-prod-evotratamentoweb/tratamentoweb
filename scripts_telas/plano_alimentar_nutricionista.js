@@ -1109,7 +1109,7 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .month-days .day.blank{border:0;background:#fff}
 .month-days .day h2{display:flex;justify-content:space-between;gap:1mm;margin:0 0 1mm;color:#1a237e;font-size:10pt;flex:0 0 auto}
 .cycle{font-size:7.5pt;color:#475569}
-.distribution-meal{display:flex;flex:0 0 auto;flex-direction:column;min-height:0;margin:.25mm 0;font-size:8pt;line-height:1.15}
+.distribution-meal{display:flex;flex:none;flex-direction:column;height:max-content;min-height:max-content;margin:.25mm 0;font-size:8pt;line-height:1.15}
 .distribution-meal strong{display:block;flex:0 0 auto;color:#334155;font-weight:700}.distribution-meal.shaded{background:#e2e8f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.distribution-meal.shaded textarea{background:transparent}
 .distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:8pt/10pt Arial,sans-serif;color:#172554}
 .distribution-meal-print{display:none;min-height:0;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:8pt/10pt Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
