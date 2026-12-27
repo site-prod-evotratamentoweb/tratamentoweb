@@ -1105,17 +1105,26 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .weekdays,.month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
 .weekdays .dow{display:flex;align-items:center;justify-content:center;padding:1mm .5mm;text-align:center;background:#eef2ff;color:#1a237e;font-weight:700;font-size:8pt}
 .month-days{flex:1;min-height:0}
-.month-days .day{min-height:0;padding:1mm;overflow:hidden;border:1px solid #cbd5e1;display:flex;flex-direction:column}
+.month-days .day{min-height:0;padding:1mm;border:1px solid #cbd5e1;display:flex;flex-direction:column}
 .month-days .day.blank{border:0;background:#fff}
 .month-days .day h2{display:flex;justify-content:space-between;gap:1mm;margin:0 0 1mm;color:#1a237e;font-size:10pt;flex:0 0 auto}
 .cycle{font-size:7.5pt;color:#475569}
 .distribution-meal{display:flex;flex:0 0 auto;flex-direction:column;min-height:0;margin:.25mm 0;font-size:8pt;line-height:1.15}
 .distribution-meal strong{display:block;flex:0 0 auto;color:#334155;font-weight:700}.distribution-meal.shaded{background:#e2e8f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.distribution-meal.shaded textarea{background:transparent}
-.distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:8pt/1.2 Arial,sans-serif;color:#172554}
-.distribution-meal-print{display:none;min-height:1.2em;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:8pt/1.2 Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:8pt/10pt Arial,sans-serif;color:#172554}
+.distribution-meal-print{display:none;min-height:0;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:8pt/10pt Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 .distribution-meal textarea:disabled{background:#f1f5f9;color:#64748b;font-style:italic}
-@media screen{body{padding:12px}.month-page{max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}.weekdays .dow{padding:6px;font-size:13px}.month-days .day{padding:5px}.month-days .day h2{font-size:14px}.cycle{font-size:10px}.distribution-meal{font-size:12px;line-height:1.2;margin:2px 0}.distribution-meal textarea{padding:4px;font-size:12px;line-height:1.25}}
-@media print{.controls{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{display:none}.distribution-meal-print{display:block}.distribution-meal.shaded .distribution-meal-print{background:transparent}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+body.measuring-print .month-page{width:281mm;height:194mm;min-height:0;max-width:none;margin:0;padding:0;box-shadow:none}
+body.measuring-print .month-days{min-height:0}
+body.measuring-print .month-days .day{padding:1mm}
+body.measuring-print .month-days .day h2{font-size:10pt}
+body.measuring-print .cycle{font-size:7.5pt}
+body.measuring-print .weekdays .dow{padding:1mm .5mm;font-size:8pt}
+body.measuring-print .distribution-meal{margin:.25mm 0;font-size:8pt;line-height:1.15}
+body.measuring-print .distribution-meal textarea{display:none}
+body.measuring-print .distribution-meal-print{display:block}
+@media screen{body{padding:12px}.month-page{height:auto;min-height:190mm;max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}.month-days{min-height:160mm}.weekdays .dow{padding:6px;font-size:13px}.month-days .day{padding:5px}.month-days .day h2{font-size:14px}.cycle{font-size:10px}.distribution-meal{font-size:12px;line-height:1.2;margin:2px 0}.distribution-meal textarea{padding:4px;font-size:12px;line-height:15px}.print-overflow-page{display:none}}
+@media print{.controls,.month-page.print-overflowed{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{display:none}.distribution-meal-print{display:block}.distribution-meal.shaded .distribution-meal-print{background:transparent}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-overflow-page .weekdays,.print-overflow-page .month-days{display:block}.print-overflow-page .month-days .day{width:100%}}
 </style>
 </head>
 <body>
@@ -1208,6 +1217,10 @@ function render(){
 function requestedMealLines(field){return Math.max(1,field.value.split(String.fromCharCode(10)).length)}
 function fitMealField(field){
  field.rows=requestedMealLines(field);
+ field.style.height="auto";
+ const style=getComputedStyle(field);
+ const border=(parseFloat(style.borderTopWidth)||0)+(parseFloat(style.borderBottomWidth)||0);
+ field.style.height=Math.ceil(Math.max(field.offsetHeight,field.scrollHeight+border))+"px";
  const printed=field.nextElementSibling;
  if(printed)printed.textContent=field.value+String.fromCharCode(8203);
 }
@@ -1217,7 +1230,39 @@ calendar.addEventListener("input",event=>{
 });
 function fitAllMealFields(){calendar.querySelectorAll("textarea[data-day]").forEach(fitMealField)}
 window.addEventListener("resize",fitAllMealFields);
-window.addEventListener("beforeprint",fitAllMealFields);
+function clearPrintPages(){
+ document.body.classList.remove("measuring-print");
+ calendar.querySelectorAll(".print-overflow-page").forEach(page=>page.remove());
+ calendar.querySelectorAll(".print-overflowed").forEach(page=>page.classList.remove("print-overflowed"));
+}
+function preparePrintPages(){
+ clearPrintPages();
+ fitAllMealFields();
+ document.body.classList.add("measuring-print");
+ try{
+  [...calendar.querySelectorAll(".month-page")].forEach(page=>{
+   const days=[...page.querySelectorAll(".month-days .day:not(.blank)")];
+   if(!days.some(day=>day.scrollHeight>day.clientHeight+1))return;
+   page.classList.add("print-overflowed");
+   const copies=days.map(day=>{
+    const copy=page.cloneNode(true);
+    copy.classList.remove("print-overflowed");
+    copy.classList.add("print-overflow-page");
+    const column=[...day.parentElement.children].indexOf(day);
+    copy.querySelector(".weekdays").replaceChildren(page.querySelector(".weekdays").children[column].cloneNode(true));
+    copy.querySelector(".month-days").replaceChildren(day.cloneNode(true));
+    copy.querySelector(".page-number").textContent="Dia "+day.querySelector("h2 strong").textContent;
+    copy.querySelectorAll("textarea").forEach(field=>field.remove());
+    return copy;
+   });
+   page.after(...copies);
+  });
+ }finally{
+  document.body.classList.remove("measuring-print");
+ }
+}
+window.addEventListener("beforeprint",preparePrintPages);
+window.addEventListener("afterprint",()=>{clearPrintPages();fitAllMealFields()});
 async function loadSavedMonth(){
  const monthKey=document.getElementById("monthChoice").value;
  try{
