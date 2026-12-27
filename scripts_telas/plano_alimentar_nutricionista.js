@@ -1112,9 +1112,10 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .distribution-meal{display:flex;flex:0 0 auto;flex-direction:column;min-height:0;margin:.25mm 0;font-size:8pt;line-height:1.15}
 .distribution-meal strong{display:block;flex:0 0 auto;color:#334155;font-weight:700}.distribution-meal.shaded{background:#e2e8f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.distribution-meal.shaded textarea{background:transparent}
 .distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:8pt/1.2 Arial,sans-serif;color:#172554}
+.distribution-meal-print{display:none;min-height:1.2em;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:8pt/1.2 Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 .distribution-meal textarea:disabled{background:#f1f5f9;color:#64748b;font-style:italic}
 @media screen{body{padding:12px}.month-page{max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}.weekdays .dow{padding:6px;font-size:13px}.month-days .day{padding:5px}.month-days .day h2{font-size:14px}.cycle{font-size:10px}.distribution-meal{font-size:12px;line-height:1.2;margin:2px 0}.distribution-meal textarea{padding:4px;font-size:12px;line-height:1.25}}
-@media print{.controls{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{border:.15mm solid #cbd5e1}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{.controls{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{display:none}.distribution-meal-print{display:block}.distribution-meal.shaded .distribution-meal-print{background:transparent}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -1160,7 +1161,7 @@ function render(){
    const mealFields=meals.map((meal,index)=>{
     const disabled=inPeriod?"":" disabled";
     const placeholder=inPeriod?"":" placeholder=\\"Fora do periodo\\"";
-    return "<div class=\\"distribution-meal"+(index%2===1?" shaded":"")+"\\"><strong>"+esc(meal.title)+"</strong><textarea rows=\\"1\\" data-day=\\""+day+"\\" data-meal=\\""+meal.id+"\\" aria-label=\\""+esc(meal.title)+" dia "+pad(day)+"\\""+disabled+placeholder+">"+esc(saved[meal.id]||"")+"</textarea></div>";
+    return "<div class=\\"distribution-meal"+(index%2===1?" shaded":"")+"\\"><strong>"+esc(meal.title)+"</strong><textarea rows=\\"1\\" data-day=\\""+day+"\\" data-meal=\\""+meal.id+"\\" aria-label=\\""+esc(meal.title)+" dia "+pad(day)+"\\""+disabled+placeholder+">"+esc(saved[meal.id]||"")+"</textarea><div class=\\"distribution-meal-print\\" aria-hidden=\\"true\\"></div></div>";
    }).join("");
    cells.push("<section class=\\"day\\"><h2><strong>"+pad(day)+"</strong><span class=\\"cycle\\">C"+cycle+"</span></h2>"+mealFields+"</section>");
   }
@@ -1205,52 +1206,16 @@ function render(){
  fitAllMealFields();
 }
 function requestedMealLines(field){return Math.max(1,field.value.split(String.fromCharCode(10)).length)}
-function mealRowMetrics(field){
- const style=getComputedStyle(field);
- const number=value=>parseFloat(value)||0;
- return {line:number(style.lineHeight)||10,extra:number(style.paddingTop)+number(style.paddingBottom)+number(style.borderTopWidth)+number(style.borderBottomWidth)};
-}
-function maxMealRows(field,fields){
- const meal=field.closest(".distribution-meal");
- const day=meal.closest(".day");
- const dayStyle=getComputedStyle(day);
- const number=value=>parseFloat(value)||0;
- const header=day.querySelector("h2");
- let used=number(dayStyle.paddingTop)+number(dayStyle.paddingBottom);
- if(header){const style=getComputedStyle(header);used+=header.getBoundingClientRect().height+number(style.marginTop)+number(style.marginBottom)}
- for(const other of fields){
-  const otherMeal=other.closest(".distribution-meal");
-  const style=getComputedStyle(otherMeal);
-  const title=otherMeal.querySelector("strong");
-  const metrics=mealRowMetrics(other);
-  used+=number(style.marginTop)+number(style.marginBottom)+(title?.getBoundingClientRect().height||0)+metrics.extra;
-  if(other!==field)used+=metrics.line*Math.max(1,other.rows||1);
- }
- const metrics=mealRowMetrics(field);
- return Math.max(1,Math.floor((day.clientHeight-used)/metrics.line));
-}
-function fitMealFields(day,activeField){
- const fields=[...calendar.querySelectorAll("textarea[data-day]")].filter(field=>field.dataset.day===String(day));
- if(!activeField){
-  fields.forEach(field=>{field.rows=1});
-  fields.forEach(field=>{field.rows=Math.min(requestedMealLines(field),maxMealRows(field,fields))});
-  return;
- }
- activeField.rows=Math.min(requestedMealLines(activeField),maxMealRows(activeField,fields));
+function fitMealField(field){
+ field.rows=requestedMealLines(field);
+ const printed=field.nextElementSibling;
+ if(printed)printed.textContent=field.value+String.fromCharCode(8203);
 }
 calendar.addEventListener("input",event=>{
  const field=event.target.closest("textarea[data-day]");
- if(field)fitMealFields(field.dataset.day,field);
+ if(field)fitMealField(field);
 });
-calendar.addEventListener("keydown",event=>{
- const field=event.target.closest("textarea[data-day]");
- if(!field)return;
- if(event.key==="Enter"&&requestedMealLines(field)>=maxMealRows(field,[...calendar.querySelectorAll("textarea[data-day]")].filter(item=>item.dataset.day===field.dataset.day))){event.preventDefault();return}
- if(!["Enter","Backspace","Delete"].includes(event.key))return;
- const day=field.dataset.day;
- setTimeout(()=>fitMealFields(day,field),0);
-});
-function fitAllMealFields(){calendar.querySelectorAll(".day:not(.blank)").forEach(day=>{const field=day.querySelector("textarea[data-day]");if(field)fitMealFields(field.dataset.day)});}
+function fitAllMealFields(){calendar.querySelectorAll("textarea[data-day]").forEach(fitMealField)}
 window.addEventListener("resize",fitAllMealFields);
 window.addEventListener("beforeprint",fitAllMealFields);
 async function loadSavedMonth(){
