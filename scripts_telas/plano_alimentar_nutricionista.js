@@ -1108,13 +1108,14 @@ ${saltReferenceHtml}
 @media print{.sheet-page table thead th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 .sheet-page:nth-of-type(2) .preparation-cell{vertical-align:middle;text-align:center}.sheet-page:nth-of-type(2) .preparation-cell select{text-align:center;text-align-last:center}.preparation-print-value{display:none}
 @media screen{.sheet-page{max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}}
-@media print{.sheet-page{break-inside:avoid;page-break-inside:avoid}.sheet-page .preparation-table thead th{height:40px;padding:0 2px;line-height:20px}.sheet-page .preparation-table tbody td{padding:0 2px;line-height:20px;vertical-align:top;font-size:10px}.sheet-page .preparation-table tbody input,.sheet-page .preparation-table tbody .print-value{font-size:10px;line-height:20px}.sheet-page .preparation-table tbody td:last-child .print-value{white-space:nowrap;overflow-wrap:normal}.sheet-page .preparation-table input{display:block;height:20px;min-height:0;border:0;padding:0;background:transparent}}
+@media print{.sheet-page{break-inside:avoid;page-break-inside:avoid}.sheet-page:first-of-type{--prep-line-height:16px;--prep-header-height:32px}.sheet-page:first-of-type[data-cycle="1"]{--prep-line-height:20px;--prep-header-height:40px}.sheet-page .preparation-table thead th{height:var(--prep-header-height,40px);padding:0 2px;line-height:var(--prep-line-height,20px)}.sheet-page .preparation-table tbody td{padding:0 2px;line-height:var(--prep-line-height,20px);vertical-align:top;font-size:10px}.sheet-page .preparation-table tbody input,.sheet-page .preparation-table tbody .print-value{font-size:10px;line-height:var(--prep-line-height,20px)}.sheet-page .preparation-table tbody td:last-child .print-value{white-space:nowrap;overflow-wrap:normal}.sheet-page .preparation-table input{display:block;height:var(--prep-line-height,20px);min-height:0;border:0;padding:0;background:transparent}.sheet-page:first-of-type.preparation-page-tight{padding:6mm}.sheet-page:first-of-type.preparation-page-tight .block{margin:2px 0}.sheet-page:first-of-type.preparation-page-tight .note{font-size:7.5px;line-height:1.2}}
 @media print{body{background:#fff}.sheet-page{margin:0;padding:8mm;min-height:0}.sheet-page .block{margin:3px 0}.sheet-page table{font-size:8px;line-height:1.14}.sheet-page th,.sheet-page td{padding:2px}.sheet-page input,.sheet-page select{min-height:0;padding:1px;font-size:8px;line-height:1.12}.sheet-page .preparation-table textarea{display:none}.sheet-page .print-value{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:8px;line-height:1.14}.sheet-page .note{font-size:8px;padding:3px;margin:3px 0}.sheet-page .references{font-size:7.5px;padding:3px;margin:4px 0;break-inside:auto}.sheet-page .references h2{font-size:9px}.sheet-page .fields{gap:3px}.sheet-page label{font-size:8px}.sheet-page .footer{margin-top:4px;font-size:8px}.sheet-page .print-hide{display:none}.sheet-page:nth-of-type(2) table{font-size:8.5px;line-height:1.18}.sheet-page:nth-of-type(2) th,.sheet-page:nth-of-type(2) td{padding:2.5px}.sheet-page:nth-of-type(3) table{font-size:7.5px}.sheet-page:nth-of-type(3) th,.sheet-page:nth-of-type(3) td{padding:1.5px}.sheet-page:nth-of-type(3) .references{font-size:7px;line-height:1.2}}
 @media print{.sheet-page:nth-of-type(2) table{font-size:9.5px;line-height:1.055}.sheet-page:nth-of-type(2) th,.sheet-page:nth-of-type(2) td{padding:1px 2.5px}.sheet-page:nth-of-type(2) input,.sheet-page:nth-of-type(2) select{font-size:9px;line-height:1}.sheet-page:nth-of-type(2) .preparation-cell select{display:none}.sheet-page:nth-of-type(2) .preparation-print-value{display:block;font-size:10px;line-height:1.05;color:#172554}}
 @media print{.sheet-page:nth-of-type(3) table{font-size:8.5px;line-height:1.08}.sheet-page:nth-of-type(3) th,.sheet-page:nth-of-type(3) td{padding:1px 1.5px}.sheet-page:nth-of-type(3) .references{font-size:8px;line-height:1.1}.sheet-page:nth-of-type(3) .references h2{font-size:10px}}
 @media print{.sheet-page table tbody td.meal-print-group{vertical-align:middle;text-align:center;font-weight:700}}
 @media print{.sheet-page:nth-of-type(1) .block+.block{padding-top:5px}.sheet-page:nth-of-type(3) .references{margin-top:10px}}
-</style></head><body><article class="sheet-page">${sheetHeader(1)}<section class="block preparation-block"><h2>Preparações · Cardápio de Distribuição (1 porção)</h2><table class="preparation-table"><colgroup><col style="width:9%"><col style="width:14%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:40%"><col style="width:18%"></colgroup><thead><tr><th>Refeição</th><th>Preparação</th><th>Rendimento<br>pronto (g)</th><th>Peso da<br>porção (g)</th><th>Tempo total<br>de preparo</th><th>Modo de preparo</th><th>Equipamentos</th></tr></thead><tbody>${preparationRows}</tbody></table></section><section class="block"><h2>Custos</h2>${costNoteHtml}<div class="fields"><label>Custo total do cardápio (R$)<input id="custoTotal" value="${e(salvo.custoTotal || '')}"></label><label>Custo por porção (R$)<input id="custoPorcao" value="${e(salvo.custoPorcao || '')}"></label><label>Data de referência dos preços<input type="date" id="dataPrecos" value="${e(salvo.dataPrecos || '')}"></label></div></section></article><article class="sheet-page">${sheetHeader(2)}<section class="block"><h2>Ingredientes e medidas</h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Preparação</th><th>Quantidade cadastrada</th><th>Peso líquido</th><th>Peso bruto</th><th>FC</th><th>IC</th><th>Custo (R$)</th></tr></thead><tbody id="ingredientRows">${ingredientRows}</tbody></table></section></article><article class="sheet-page">${sheetHeader(3)}<section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Gord. saturadas (g)</th><th>Gord. trans (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="10">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${nutrientValue(total.gordurasSaturadas)}</th><th>${nutrientValue(total.gordurasTrans)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${nutrientValue(total.fibras)}</th><th>${nutrientValue(total.sodio)}</th></tr></tbody></table></section>${referenciasHtml}</article><div class="actions"><label class="month-control">Mês <select id="monthChoice">${mesesHtml}</select></label><button type="button" id="saveSheet">Salvar ficha</button><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>
+@media print{.sheet-page.sheet-page-tight{padding:6mm}.sheet-page.sheet-page-tight .block{margin:2px 0}.sheet-page.sheet-page-tight .note{font-size:7.5px;line-height:1.15;margin:2px 0}.sheet-page.sheet-page-tight:nth-of-type(2) table{font-size:9px;line-height:1}.sheet-page.sheet-page-tight:nth-of-type(2) th,.sheet-page.sheet-page-tight:nth-of-type(2) td{padding:.5px 1.5px}.sheet-page.sheet-page-tight:nth-of-type(3) table{font-size:8px;line-height:1}.sheet-page.sheet-page-tight:nth-of-type(3) th,.sheet-page.sheet-page-tight:nth-of-type(3) td{padding:.5px 1px}.sheet-page.sheet-page-tight:nth-of-type(3) .references{font-size:7.5px;line-height:1.05;margin-top:4px}}
+</style></head><body><article class="sheet-page" data-cycle="${ciclo}">${sheetHeader(1)}<section class="block preparation-block"><h2>Preparações · Cardápio de Distribuição (1 porção)</h2><table class="preparation-table"><colgroup><col style="width:9%"><col style="width:14%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:40%"><col style="width:18%"></colgroup><thead><tr><th>Refeição</th><th>Preparação</th><th>Rendimento<br>pronto (g)</th><th>Peso da<br>porção (g)</th><th>Tempo total<br>de preparo</th><th>Modo de preparo</th><th>Equipamentos</th></tr></thead><tbody>${preparationRows}</tbody></table></section><section class="block"><h2>Custos</h2>${costNoteHtml}<div class="fields"><label>Custo total do cardápio (R$)<input id="custoTotal" value="${e(salvo.custoTotal || '')}"></label><label>Custo por porção (R$)<input id="custoPorcao" value="${e(salvo.custoPorcao || '')}"></label><label>Data de referência dos preços<input type="date" id="dataPrecos" value="${e(salvo.dataPrecos || '')}"></label></div></section></article><article class="sheet-page">${sheetHeader(2)}<section class="block"><h2>Ingredientes e medidas</h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Preparação</th><th>Quantidade cadastrada</th><th>Peso líquido</th><th>Peso bruto</th><th>FC</th><th>IC</th><th>Custo (R$)</th></tr></thead><tbody id="ingredientRows">${ingredientRows}</tbody></table></section></article><article class="sheet-page">${sheetHeader(3)}<section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Gord. saturadas (g)</th><th>Gord. trans (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="10">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${nutrientValue(total.gordurasSaturadas)}</th><th>${nutrientValue(total.gordurasTrans)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${nutrientValue(total.fibras)}</th><th>${nutrientValue(total.sodio)}</th></tr></tbody></table></section>${referenciasHtml}</article><div class="actions"><label class="month-control">Mês <select id="monthChoice">${mesesHtml}</select></label><button type="button" id="saveSheet">Salvar ficha</button><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>
 const planId=${planIdJson};const monthKey=${mesJson};
 const fields=row=>Object.fromEntries([...row.querySelectorAll('[data-field]')].map(input=>[input.dataset.field,input.value]));
 document.querySelectorAll('textarea[data-field="modo"],textarea[data-field="equipamentos"]').forEach(input=>input.addEventListener('input',()=>{input.nextElementSibling.textContent=input.value}));
@@ -1155,6 +1156,13 @@ function ungroupMealLabels(){
  });
 }
 function restoreSheetAfterPrint(){
+ document.querySelectorAll('.sheet-page').forEach(page=>{
+  page.classList.remove('sheet-page-tight','preparation-page-tight');
+  page.style.removeProperty('--prep-line-height');
+  page.style.removeProperty('--prep-header-height');
+  page.style.removeProperty('zoom');
+  page.style.removeProperty('width');
+ });
  ungroupMealLabels();
  if(originalPreparationRows.length)preparationBody.replaceChildren(...originalPreparationRows);
  ungroupIngredients();
@@ -1181,6 +1189,43 @@ function groupMealLabels(){
   finish();
  });
 }
+function fitSheetPages(){
+ const pages=[...document.querySelectorAll('.sheet-page')];
+ const maxHeight=210*96/25.4-8;
+ const printLayout=window.matchMedia('print').matches;
+ const cycle=pages[0]?.dataset.cycle;
+ if(cycle==='1')return;
+ pages.forEach((page,index)=>{
+  if(!printLayout){
+   page.classList.add('sheet-page-tight');
+   if(index===0){
+    page.classList.add('preparation-page-tight');
+    page.style.setProperty('--prep-line-height','14px');
+    page.style.setProperty('--prep-header-height','28px');
+   }
+   return;
+  }
+  if(index===0){
+   for(const lineHeight of [20,19,18,17,16,15,14]){
+    page.style.setProperty('--prep-line-height',String(lineHeight)+'px');
+    page.style.setProperty('--prep-header-height',String(lineHeight*2)+'px');
+    if(page.getBoundingClientRect().height<=maxHeight)return;
+   }
+   page.classList.add('preparation-page-tight');
+   for(const lineHeight of [13,12]){
+    page.style.setProperty('--prep-line-height',String(lineHeight)+'px');
+    page.style.setProperty('--prep-header-height',String(lineHeight*2)+'px');
+    if(page.getBoundingClientRect().height<=maxHeight)return;
+   }
+  }
+  if(page.getBoundingClientRect().height>maxHeight)page.classList.add('sheet-page-tight');
+  for(let attempt=0;attempt<3&&page.getBoundingClientRect().height>maxHeight;attempt++){
+   const factor=(Number(page.style.zoom)||1)*maxHeight/page.getBoundingClientRect().height*.98;
+   page.style.zoom=String(factor);
+   page.style.width=String(100/factor)+'%';
+  }
+ });
+}
 function prepareSheetPrint(){
  restoreSheetAfterPrint();
  groupIngredients();
@@ -1190,6 +1235,7 @@ function prepareSheetPrint(){
   });
  }
  groupMealLabels();
+ fitSheetPages();
 }
 window.addEventListener('beforeprint',prepareSheetPrint);
 window.addEventListener('afterprint',restoreSheetAfterPrint);
