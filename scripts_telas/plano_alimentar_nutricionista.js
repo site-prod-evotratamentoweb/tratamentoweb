@@ -1522,36 +1522,6 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:.2mm s
         const mealsJson = JSON.stringify(this.getRefeicoesPlano().map((meal) => ({ id: meal.id, title: meal.titulo }))).replace(/</g, '\\u003c');
         const windowRef = window.open('', '_blank');
         if (!windowRef) return alert('Permita pop-ups para abrir o Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o.');
-        windowRef.document.write('<p style="font:14px Arial,sans-serif;padding:20px">Carregando volumes das bebidas...</p>');
-        const beverageVolumes = {};
-        try {
-            const snapshot = await getDoc(doc(db, 'planos_alimentares', this.userInfo.login));
-            const data = snapshot.data() || {};
-            for (const ficha of Object.values(data.fichas_tecnicas || {})) {
-                const mes = ficha.mes;
-                if (!/^\d{4}-\d{2}$/.test(mes) || !/^C(?:10|[1-9])$/.test(ficha.id)) continue;
-                const recipes = data.fichas_compras?.[mes]?.receitasBebidas || {};
-                for (const [preparationId, preparation] of Object.entries(ficha.preparacoes || {})) {
-                    const [meal, ...nameParts] = preparationId.split('|');
-                    const name = nameParts.join('|');
-                    if (!/café|suco|vitamina|smoothie|leite com|chá|chocolate cremoso/i.test(name)) continue;
-                    const configured = numeroFichaCompras(recipes[`${ficha.id}|${preparationId}`]?.volumeProntoMl);
-                    const fallback = /pão|biscoito|bolo|torrada/i.test(name) ? NaN : numeroFichaCompras(preparation.pesoPorcao);
-                    const volume = Number.isFinite(configured) && configured > 0 ? configured : fallback;
-                    if (!Number.isFinite(volume) || volume <= 0) continue;
-                    beverageVolumes[mes] ||= {};
-                    beverageVolumes[mes][ficha.id] ||= {};
-                    beverageVolumes[mes][ficha.id][meal] ||= [];
-                    const origin = String(recipes[`${ficha.id}|${preparationId}`]?.origem || '');
-                    beverageVolumes[mes][ficha.id][meal].push({ name, volume, estimated: !(Number.isFinite(configured) && configured > 0) || origin.startsWith('estimativa') });
-                }
-            }
-        } catch (error) {
-            console.error('Falha ao carregar volumes das bebidas.', error);
-            windowRef.document.body.textContent = 'Não foi possível carregar os volumes das bebidas. Tente novamente.';
-            return;
-        }
-        const beverageVolumesJson = JSON.stringify(beverageVolumes).replace(/</g, '\\u003c');
         const logo = window.location.origin + '/imagens/logo.png';
         const nutritionistLogo = window.location.origin + '/imagens/logo_nutricionista_grazielle_matos.jpeg';
         const institutionName = String(this.organizationConfig?.nome_org || this.userInfo.organization || 'Organização')
@@ -1602,7 +1572,6 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .distribution-meal strong{display:block;flex:0 0 auto;color:#334155;font-weight:700}.distribution-meal.shaded{background:#e2e8f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.distribution-meal.shaded textarea{background:transparent}
 .distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:9pt/11pt Arial,sans-serif;color:#172554}
 .distribution-meal-print{display:none;min-height:0;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:9pt/11pt Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
-.beverage-hint{display:block;color:#475569;font-size:7pt;line-height:1.1}
 .distribution-meal textarea:disabled{background:#f1f5f9;color:#64748b;font-style:italic}
 body.measuring-print .month-page{width:281mm;height:194mm;min-height:0;max-width:none;margin:0;padding:0;box-shadow:none}
 body.measuring-print .month-days{min-height:0}
@@ -1614,7 +1583,7 @@ body.measuring-print .distribution-meal{margin:.25mm 0;font-size:9pt;line-height
 body.measuring-print .distribution-meal textarea{display:none}
 body.measuring-print .distribution-meal-print{display:block}
 @media screen{body{padding:12px}.month-page{height:auto;min-height:190mm;max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}.month-days{min-height:160mm}.weekdays .dow{padding:6px;font-size:13px}.month-days .day{padding:5px}.month-days .day h2{font-size:14px}.cycle{font-size:10px}.distribution-meal{font-size:12px;line-height:1.2;margin:2px 0}.distribution-meal textarea{padding:4px;font-size:12px;line-height:15px}.print-overflow-page{display:none}}
-@media print{.controls,.month-page.print-overflowed,.beverage-hint{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{display:none}.distribution-meal-print{display:block}.distribution-meal.shaded .distribution-meal-print{background:transparent}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-overflow-page .weekdays,.print-overflow-page .month-days{display:block}.print-overflow-page .month-days .day{width:100%}}
+@media print{.controls,.month-page.print-overflowed{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{display:none}.distribution-meal-print{display:block}.distribution-meal.shaded .distribution-meal-print{background:transparent}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-overflow-page .weekdays,.print-overflow-page .month-days{display:block}.print-overflow-page .month-days .day{width:100%}}
 </style>
 </head>
 <body>
@@ -1622,7 +1591,6 @@ body.measuring-print .distribution-meal-print{display:block}
 <main id="calendar"></main>
 <script>
 const cycles=${cyclesJson};
-const beverageVolumes=${beverageVolumesJson};
 const meals=${mealsJson};
 const logo=${JSON.stringify(logo)};
 const nutritionistLogo=${JSON.stringify(nutritionistLogo)};
@@ -1661,7 +1629,7 @@ function render(){
    const mealFields=meals.map((meal,index)=>{
     const disabled=inPeriod?"":" disabled";
     const placeholder=inPeriod?"":" placeholder=\\"Fora do periodo\\"";
-    return "<div class=\\"distribution-meal"+(index%2===1?" shaded":"")+"\\"><strong>"+esc(meal.title)+"</strong><textarea rows=\\"1\\" data-day=\\""+day+"\\" data-meal=\\""+meal.id+"\\" aria-label=\\""+esc(meal.title)+" dia "+pad(day)+"\\""+disabled+placeholder+">"+esc(saved[meal.id]||"")+"</textarea><div class=\\"distribution-meal-print\\" aria-hidden=\\"true\\"></div><small class=beverage-hint></small></div>";
+    return "<div class=\\"distribution-meal"+(index%2===1?" shaded":"")+"\\"><strong>"+esc(meal.title)+"</strong><textarea rows=\\"1\\" data-day=\\""+day+"\\" data-meal=\\""+meal.id+"\\" aria-label=\\""+esc(meal.title)+" dia "+pad(day)+"\\""+disabled+placeholder+">"+esc(saved[meal.id]||"")+"</textarea><div class=\\"distribution-meal-print\\" aria-hidden=\\"true\\"></div></div>";
    }).join("");
    cells.push("<section class=\\"day\\"><h2><strong>"+pad(day)+"</strong><span class=\\"cycle\\">C"+cycle+"</span></h2>"+mealFields+"</section>");
   }
@@ -1714,22 +1682,7 @@ function fitMealField(field){
  field.style.height=Math.ceil(Math.max(field.offsetHeight,field.scrollHeight+border))+"px";
  const printed=field.nextElementSibling;
  if(printed){
-  const month=document.getElementById("monthChoice").value;
-  const cycle="C"+((Number(field.dataset.day)-1)%10+1);
-  const available=beverageVolumes[month]?.[cycle]?.[field.dataset.meal]||[];
-  let text=field.value;
-  const hints=[];
-  [...available].sort((a,b)=>b.name.length-a.name.length).forEach(item=>{
-   const index=text.toLocaleLowerCase("pt-BR").indexOf(item.name.toLocaleLowerCase("pt-BR"));
-   if(index<0)return;
-   const label=(item.estimated?"≈":"")+Number(item.volume).toLocaleString("pt-BR")+" ml";
-   hints.push(item.name+": "+label);
-   const after=index+item.name.length;
-   if(!/^\\s*\\([^)]*ml\\)/i.test(text.slice(after)))text=text.slice(0,after)+" ("+label+")"+text.slice(after);
-  });
-  printed.textContent=text+String.fromCharCode(8203);
-  const hint=printed.nextElementSibling;
-  if(hint)hint.textContent=hints.join(" · ");
+  printed.textContent=field.value+String.fromCharCode(8203);
  }
 }
 calendar.addEventListener("input",event=>{
