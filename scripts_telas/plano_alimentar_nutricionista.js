@@ -1,4 +1,4 @@
-﻿// plano_alimentar_nutricionista.js 
+// plano_alimentar_nutricionista.js 
 
 import { FuncoesCompartilhadas } from './0_home.js';
 import { MenuProfissional } from './0_complementos_menu_profissional.js';
@@ -7,6 +7,7 @@ import { ALIMENTOS_TACO } from './base_alimentos_taco.js';
 import { ACIDOS_GRAXOS_TACO } from './base_acidos_graxos_taco.js';
 import { quantidadeTotalInstitucional } from './quantidade_institucional.js';
 import { obterIdCicloPlano, expandirDistribuicaoMensal, compactarDistribuicaoMensal, encontrarFichaTecnica } from './plano_alimentar_ciclos.js';
+import { calcularFichaComprasGeral, calcularMetasPromocionaisPorCiclo, numeroFichaCompras, sugerirReceitaBebida } from './ficha_compras_geral.js';
 import { 
     db,
     collection, 
@@ -843,7 +844,7 @@ export class PlanoAlimentarNutricionista {
                 <p style="color:#64748b;">Use Novo Plano Alimentar para criar o primeiro cardápio institucional.</p>
             </div>`;
         }
-        return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('semanal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#0f766e;color:white;font-weight:700;cursor:pointer;">Cardápio Semanal</button><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('ficha-tecnica-mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal Técnico</button><button type="button" onclick="window.planoAlimentarInstance.abrirDistribuicaoMensalOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal de Distribuição</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaCiclosOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha T\u00e9cnica por tipo de card\u00e1pio C1/C10</button><small style="align-self:center;color:#64748b;">Visualização e impressão institucional</small></div>${this.renderPlanosList()}`;
+        return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('semanal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#0f766e;color:white;font-weight:700;cursor:pointer;">Cardápio Semanal</button><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('ficha-tecnica-mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal Técnico</button><button type="button" onclick="window.planoAlimentarInstance.abrirDistribuicaoMensalOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal de Distribuição</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaComprasGeral()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha de Compras Geral</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaCiclosOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha T\u00e9cnica por tipo de card\u00e1pio C1/C10</button><small style="align-self:center;color:#64748b;">Visualização e impressão institucional</small></div>${this.renderPlanosList()}`;
     }
 
     async abrirCalendarioOrganizacao(tipo = 'mensal') {
@@ -1280,7 +1281,229 @@ document.getElementById('saveSheet').addEventListener('click',async()=>{const bu
         return true;
     }
 
-    abrirDistribuicaoMensalOrganizacao() {
+    async abrirFichaComprasGeral() {
+        if (!this.isOrganizationPatientSelected()) return;
+        const janela = window.open('', '_blank');
+        if (!janela) return alert('Permita pop-ups para abrir a Ficha de Compras Geral.');
+        janela.document.write('<p style="font:14px Arial,sans-serif;padding:20px">Calculando a Ficha de Compras Geral...</p>');
+        try {
+            const [snapshot, pacientesAtivos] = await Promise.all([
+                getDoc(doc(db, 'planos_alimentares', this.userInfo.login)),
+                this.funcoes.loadPacientesList(this.userInfo.login, { throwOnError: true })
+            ]);
+            if (!snapshot.exists()) throw new Error('Plano Geral não encontrado.');
+            const dados = snapshot.data();
+            const meses = Object.keys(dados.plano_mensal_distribuicao || {}).filter((mes) => /^\d{4}-\d{2}$/.test(mes)).sort();
+            if (!meses.length) throw new Error('Cardápio Mensal de Distribuição não encontrado.');
+            const pacientes = new Set(pacientesAtivos
+                .filter((item) => item.status_ativo_login === true && item.plano_individual !== true)
+                .map((item) => item.login)).size;
+            const planos = Object.values(dados.plano_geral || {});
+            const escape = (value) => this.escapeHtml(String(value ?? ''));
+            const money = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+            const number = (value, decimals = 1) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: decimals }).format(value);
+            const quantity = (value, unit) => value >= 1000
+                ? `${number(value / 1000, 3)} ${unit === 'ml' ? 'L' : 'kg'}`
+                : `${number(value, 2)} ${unit}`;
+            const organization = escape(String(this.organizationConfig?.nome_org || this.userInfo.organization || 'Organização').replace(/^Instituição\s*:?\s*/i, '').trim());
+            const organizationType = escape(this.organizationConfig?.tipo_org || '');
+            const organizationAddress = escape(this.organizationConfig?.endereco_org || '');
+
+            janela.document.open();
+            janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ficha de Compras Geral</title><style>
+@page{size:A4 landscape;margin:5mm}*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#172554;font:11px Arial,sans-serif}
+.controls{max-width:1400px;margin:8px auto;padding:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#eef2ff;border-radius:6px}.controls label{font-weight:700}.controls select,.controls input,.controls button{font:inherit;padding:5px;border:1px solid #94a3b8;border-radius:4px}.controls button{background:#1a237e;color:#fff;font-weight:700;cursor:pointer}.controls .save{background:#0f766e}.controls .add{background:#475569}.extras{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.extra-row{display:flex;gap:3px}.extra-row .kind{width:105px}.extra-row .quantity{width:54px}.extra-row button{padding:4px 7px;background:#9f1239}.status{font-size:10px;font-weight:700}.beverage-editor{max-width:1400px;margin:0 auto 8px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px}.beverage-editor summary{cursor:pointer;font-weight:700;color:#1a237e}.beverage-rows{max-height:390px;overflow:auto}.beverage-row{display:grid;grid-template-columns:220px repeat(3,120px);gap:6px;align-items:end;padding:5px;border-bottom:1px solid #e2e8f0}.beverage-row label{display:grid;gap:2px;font-size:10px}.beverage-row input{width:100%;padding:4px}.beverage-row small{display:block;color:#475569;font-size:10px}
+.sheet{width:100%;max-width:1400px;margin:0 auto 12px;padding:5mm;background:white}.sheet-header{display:grid;grid-template-columns:100mm minmax(0,1fr) 78mm;gap:3mm;align-items:center;border-bottom:1.5px solid #1a237e;padding-bottom:1mm;margin-bottom:2mm;min-height:18mm}.brands{display:flex;align-items:center;gap:2mm}.brand{width:16mm;height:11mm;object-fit:contain}.nutritionist{width:36mm;height:11mm;object-fit:contain}.stamp{width:42mm}.stamp small{font-size:6pt;font-weight:700}.stamp div{height:13mm;border:.2mm solid #334155}.heading{text-align:center}.heading h1{margin:0;color:#1a237e;font-size:13pt}.heading small{font-size:8pt;color:#475569}.institution{text-align:right;color:#1a237e;font-size:8pt}.institution span,.institution small{display:block;font-size:7pt}.people{margin:1mm 0 2mm;font-size:8pt}.people strong{color:#1a237e}.section-title{margin:2mm 0 1mm;font-size:9pt;color:#1a237e}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:.2mm solid #94a3b8;padding:.65mm 1mm;text-align:left;vertical-align:middle}thead th{background:#e2e8f0;color:#1a237e;print-color-adjust:exact;-webkit-print-color-adjust:exact}tbody tr:nth-child(even){background:#f1f5f9;print-color-adjust:exact;-webkit-print-color-adjust:exact}.num{text-align:right;white-space:nowrap}.cycle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm}.cycle-table{font-size:7.5pt}.cycle-table th,.cycle-table td{padding:.5mm 1mm}.cycle-table small{display:block;font-size:6pt;font-weight:400;color:#475569}.grand-total{padding:1mm;display:flex;justify-content:space-between;gap:3mm;font-size:9pt;font-weight:700;background:#dbeafe}.food-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm}.food-table{font-size:7pt;line-height:1.1}.food-table th,.food-table td{padding:.5mm .6mm}.food-table th:first-child{width:46%}.food-table th:nth-child(2){width:18%}.food-table th:nth-child(3){width:18%}.food-table th:last-child{width:18%}.note{margin:2mm 0 0;font-size:7pt;line-height:1.15;color:#475569}.error{padding:10px;background:#fef2f2;color:#991b1b}
+@media print{body{background:#fff}.controls,.beverage-editor{display:none}.sheet{width:100%;max-width:none;height:200mm;margin:0;padding:1mm;break-inside:avoid;page-break-inside:avoid}.sheet-header{margin-bottom:1mm}.people{margin:0 0 1mm}.section-title{margin:1mm 0}.cycle-table th,.cycle-table td{padding:.4mm 1mm}.food-table th,.food-table td{padding:.3mm .6mm}.food-table th.num{white-space:normal}.note{margin-top:1mm}}
+</style></head><body><div class="controls"><label>Mês <select id="monthChoice">${meses.map((mes) => `<option value="${mes}">${mes}</option>`).join('')}</select></label><span>Pessoas adicionais por dia (todas as refeições):</span><div class="extras" id="extras"></div><button type="button" class="add" id="addExtra">+ Pessoas</button><button type="button" class="save" id="savePurchase">Salvar ficha</button><button type="button" id="printPurchase">Imprimir / PDF</button><span class="status" id="status"></span></div><details class="beverage-editor"><summary>Água, café em pó e volume das bebidas e sopas (por pessoa e por cardápio)</summary><p>O leite da Geronvida é líquido. A água adicional é a que não consta dos ingredientes. O café usa como estimativa inicial 7 g de pó por 100 ml de água; a nutricionista pode ajustar.</p><div class="beverage-rows" id="beverageRows"></div></details><main class="sheet" id="sheet"></main><datalist id="extraKinds"><option value="Funcionários"><option value="Visitantes"><option value="Outros"></datalist></body></html>`);
+            janela.document.close();
+
+            const documentRef = janela.document;
+            const monthChoice = documentRef.getElementById('monthChoice');
+            const extrasContainer = documentRef.getElementById('extras');
+            const beverageContainer = documentRef.getElementById('beverageRows');
+            const sheet = documentRef.getElementById('sheet');
+            const status = documentRef.getElementById('status');
+            const saveButton = documentRef.getElementById('savePurchase');
+            let report = null;
+            monthChoice.value = meses.at(-1);
+
+            const addExtra = (tipo = 'Funcionários', quantidade = 1) => {
+                const row = documentRef.createElement('div');
+                row.className = 'extra-row';
+                row.innerHTML = `<input class="kind" list="extraKinds" aria-label="Tipo de pessoa adicional" value="${escape(tipo)}"><input class="quantity" type="number" min="0" step="1" aria-label="Quantidade de pessoas adicionais" value="${escape(quantidade)}"><button type="button" aria-label="Remover grupo">×</button>`;
+                row.querySelector('button').addEventListener('click', () => { row.remove(); render(); });
+                row.querySelectorAll('input').forEach((input) => input.addEventListener('input', render));
+                extrasContainer.append(row);
+            };
+            const readExtras = () => [...extrasContainer.querySelectorAll('.extra-row')].map((row) => ({
+                tipo: row.querySelector('.kind').value.trim(),
+                quantidade: Number(row.querySelector('.quantity').value)
+            }));
+            const readRecipes = () => Object.fromEntries([...beverageContainer.querySelectorAll('[data-recipe]')].map((row) => [
+                row.dataset.recipe,
+                {
+                    volumeProntoMl: row.querySelector('.ready-volume')?.value || '',
+                    aguaAdicionadaMl: row.querySelector('.extra-water').value,
+                    cafePoGramas: row.querySelector('.coffee-powder')?.value || '',
+                    origem: row.dataset.origem || ''
+                }
+            ]));
+            const modelForMonth = (mes) => {
+                const monthly = dados.plano_mensal_distribuicao?.[mes] || {};
+                return Array.from({ length: 10 }, (_, index) => {
+                    const id = `C${index + 1}`;
+                    if (!monthly[id]) throw new Error(`Distribuição mensal de ${id} ausente.`);
+                    const plano = planos.find((entry) => obterIdCicloPlano(entry) === id);
+                    const ficha = encontrarFichaTecnica(dados.fichas_tecnicas, id, mes)?.[1];
+                    if (!plano || !ficha) throw new Error(`Plano ou ficha técnica de ${id} ausente.`);
+                    const ingredientes = this.getRefeicoesPlano().flatMap((meal) => {
+                        const items = Array.isArray(plano.itens_plano?.[meal.id]) ? plano.itens_plano[meal.id] : [];
+                        return items.map((item, rowIndex) => {
+                            const selected = this.obterOpcaoVisivelItemPlanoSalvo(this.normalizarItemPlano(item));
+                            const saved = ficha.ingredientes?.[`${meal.id}:${rowIndex}`];
+                            if (!selected || !saved) throw new Error(`Ingrediente de ${id} sem dados na ficha técnica.`);
+                            return { nome: selected.detalhes?.nome || selected.texto, quantidadeTexto: selected.detalhes?.quantidadeTexto || '', preparacao: saved.preparacao, pesoBruto: saved.pesoBruto, custo: saved.custo };
+                        });
+                    });
+                    const bebidas = Object.entries(ficha.preparacoes || {}).flatMap(([preparationId, preparation]) => {
+                        const nome = preparationId.split('|').slice(1).join('|');
+                        const savedWater = dados.fichas_compras?.[mes]?.receitasBebidas?.[`${id}|${preparationId}`]?.aguaAdicionadaMl;
+                        if (!/café|suco|vitamina|smoothie|leite com|chá|sopa|chocolate cremoso/i.test(nome) && !(Number(savedWater) > 0)) return [];
+                        const source = ingredientes.filter((item) => item.preparacao === preparationId);
+                        const sumNamed = (pattern) => source.filter((item) => pattern.test(item.nome))
+                            .reduce((sum, item) => sum + (numeroFichaCompras(item.pesoBruto) || 0), 0);
+                        const cafePoNaFichaGramas = sumNamed(/^café, pó, torrado$/i);
+                        const cafeProntoMl = sumNamed(/^café sem açúcar infusão$/i)
+                            || Math.round(cafePoNaFichaGramas * 100 / 7);
+                        const aguaNaFichaMl = sumNamed(/^água$/i);
+                        const leiteLiquidoNaFichaMl = sumNamed(/^leite de vaca (integral|desnatado)(?!.*pó)/i);
+                        const pureBeverage = !/pão|biscoito|bolo|torrada/i.test(nome);
+                        const portion = numeroFichaCompras(preparation.pesoPorcao);
+                        const drinkComponents = source.filter((item) => !/pão|biscoito|bolo|torrada/i.test(item.nome))
+                            .reduce((sum, item) => sum + (numeroFichaCompras(item.pesoBruto) || 0), 0);
+                        const volumeSugestao = /^leite com/i.test(nome) && leiteLiquidoNaFichaMl
+                            ? leiteLiquidoNaFichaMl
+                            : cafeProntoMl && !pureBeverage ? cafeProntoMl
+                            : pureBeverage && Number.isFinite(portion) && portion > 0
+                                ? portion : drinkComponents || cafeProntoMl || '';
+                        return [{ key: `${id}|${preparationId}`, id, nome, volumeSugestao, cafeProntoMl, cafePoNaFichaGramas, aguaNaFichaMl, leiteLiquidoNaFichaMl, sourceCount: source.length, temConcentrado: source.some((item) => /concentrado/i.test(item.nome)) }];
+                    });
+                    return { id, custoPorPessoa: ficha.custoTotal, dataPrecos: ficha.dataPrecos, ingredientes, bebidas };
+                });
+            };
+            const render = () => {
+                try {
+                    const mes = monthChoice.value;
+                    const ciclos = modelForMonth(mes);
+                    report = calcularFichaComprasGeral({ mes, pacientes, pessoasAdicionais: readExtras(), receitasBebidas: readRecipes(), ciclos, limiteLeiteMlPessoaDia: dados.fichas_compras?.[mes]?.limiteLeiteMlPessoaDia || null });
+                    const [ano, numeroMes] = mes.split('-').map(Number);
+                    const monthName = new Date(ano, numeroMes - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+                    const period = `01 a ${report.dias} de ${monthName.charAt(0).toUpperCase() + monthName.slice(1)} de ${ano}`;
+                    const priceDates = [...new Set(ciclos.map((item) => item.dataPrecos).filter(Boolean))];
+                    const milkAdjustment = dados.fichas_compras?.[mes]?.ajustesPrecos?.leiteIntegral;
+                    const milkNote = milkAdjustment ? ` Leite integral: ${money(milkAdjustment.valorPorLitro)}/L; limite ${number(milkAdjustment.limiteMlPessoaDia)} ml por pessoa e dia.` : '';
+                    const targetsByCycle = dados.fichas_compras?.[mes]?.metasPromocionaisPorCiclo;
+                    const promotionalGoal = targetsByCycle ? calcularMetasPromocionaisPorCiclo(report, targetsByCycle) : null;
+                    const goalNote = promotionalGoal ? ' Metas promocionais planejadas por C; dependem das promoções efetivamente obtidas e não são preços confirmados.' : '';
+                    const cycleTitle = promotionalGoal ? 'Metas promocionais e custos de referência' : 'Custos por cardápio';
+                    const goalsById = new Map((promotionalGoal?.linhas || []).map((item) => [item.id, item]));
+                    const goalCell = (reference, target) => target == null ? money(reference) : `${money(target)}<small>ref. ${money(reference)}</small>`;
+                    const cyclesHtml = [0, 1].map((part) => `<table class="cycle-table"><thead><tr><th>Cardápio</th><th class="num">Dias</th><th class="num">Por pessoa/dia</th><th class="num">Subtotal/dia</th><th class="num">Total no mês</th></tr></thead><tbody>${report.ciclos.slice(part * 5, (part + 1) * 5).map((item) => { const goal = goalsById.get(item.id); return `<tr><th>${item.id}</th><td class="num">${item.dias}</td><td class="num">${goalCell(item.custoPorPessoa, goal?.valorPorPessoaDia)}</td><td class="num">${goalCell(item.subtotalDia, goal?.subtotalDia)}</td><td class="num">${goalCell(item.custoMes, goal?.custoMes)}</td></tr>`; }).join('')}</tbody></table>`).join('');
+                    const perColumn = Math.ceil(report.alimentos.length / 3);
+                    const foodsHtml = Array.from({ length: 3 }, (_, column) => `<table class="food-table"><thead><tr><th>Alimento</th><th class="num">Por pessoa/mês</th><th class="num">Compra / preparo</th><th class="num">Custo ref.</th></tr></thead><tbody>${report.alimentos.slice(column * perColumn, (column + 1) * perColumn).map((item) => `<tr><td>${escape(item.nome)}${item.bebidaPronta ? ' (pronto)' : ''}</td><td class="num">${quantity(item.quantidadePorPessoaMes, item.unidade)}</td><td class="num">${item.bebidaPronta ? 'Preparar ' : ''}${quantity(item.quantidadeTotal, item.unidade)}</td><td class="num">${money(item.custoTotal)}</td></tr>`).join('')}</tbody></table>`).join('');
+                    const extrasText = report.pessoasAdicionais.filter((item) => item.quantidade).map((item) => `${escape(item.tipo)}: ${item.quantidade}`).join(' · ') || 'Nenhuma';
+                    sheet.innerHTML = `<header class="sheet-header"><div class="brands"><img class="brand" src="${window.location.origin}/imagens/logo.png" alt="TratamentoWeb"><img class="nutritionist" src="${window.location.origin}/imagens/logo_nutricionista_grazielle_matos.jpeg" alt="Nutricionista"><div class="stamp"><small>carimbo</small><div></div></div></div><div class="heading"><h1>Ficha de Compras Geral</h1><small>Visão Mensal · Período: ${period}</small></div><div class="institution"><strong>Instituição: ${organization}${organizationType ? ` (${organizationType})` : ''}</strong><span>${organizationAddress}</span><small>Página 1 de 1</small></div></header><div class="people"><strong>Pacientes do Plano Geral:</strong> ${report.pacientes} &nbsp; <strong>Outras pessoas:</strong> ${extrasText} &nbsp; <strong>Total de pessoas por dia:</strong> ${report.pessoas}</div><h2 class="section-title">${cycleTitle} · ${escape(period)}</h2><div class="cycle-grid">${cyclesHtml}</div><div class="grand-total"><span>${promotionalGoal ? `Meta promocional: ${money(promotionalGoal.total)} · média ${money(promotionalGoal.mediaPorPessoaDia)}/pessoa/dia` : `Custo geral do mês: ${money(report.custoTotal)}`}</span>${promotionalGoal ? `<span>Referência: ${money(report.custoTotal)}</span>` : ""}</div><h2 class="section-title">Alimentos e bebidas · ${report.alimentos.length} itens</h2><div class="food-grid">${foodsHtml}</div><p class="note">Quantidades calculadas com o peso bruto por pessoa das fichas técnicas, multiplicado pelos dias de uso e pelas pessoas informadas. Bebidas prontas aparecem em ml para preparo; itens líquidos são mostrados em ml ou L, com conversão aproximada de 1 g para 1 ml quando o plano só traz peso. Café em pó consta dos ingredientes e a água da infusão consta da receita de preparo.${milkNote}${goalNote} Custos estimados das fichas técnicas; referência: ${escape(priceDates.length === 1 ? new Date(`${priceDates[0]}T12:00:00`).toLocaleDateString('pt-BR') : 'diversas')}. Preparações compostas sem detalhamento de insumos permanecem como itens do cardápio.</p>`;
+                    saveButton.disabled = false;
+                    status.textContent = report.avisos.length ? `${report.avisos.length} conversões de bebidas pendentes.` : '';
+                } catch (error) {
+                    report = null;
+                    saveButton.disabled = true;
+                    sheet.innerHTML = `<p class="error">${escape(error.message)}</p>`;
+                }
+            };
+            const loadMonth = () => {
+                extrasContainer.replaceChildren();
+                (dados.fichas_compras?.[monthChoice.value]?.pessoasAdicionais || []).forEach((item) => addExtra(item.tipo, item.quantidade));
+                beverageContainer.replaceChildren();
+                const savedRecipes = dados.fichas_compras?.[monthChoice.value]?.receitasBebidas || {};
+                modelForMonth(monthChoice.value).flatMap((ciclo) => ciclo.bebidas).forEach((bebida) => {
+                    const saved = { ...sugerirReceitaBebida(bebida), ...(savedRecipes[bebida.key] || {}) };
+                    const row = documentRef.createElement('div');
+                    row.className = 'beverage-row';
+                    row.dataset.recipe = bebida.key;
+                    row.dataset.origem = saved.origem || '';
+                    const isSemiSolid = /^sopa\b|^mingau\b|^escondidinho\b/i.test(bebida.nome);
+                    row.innerHTML = `<div><strong>${bebida.id} · ${escape(bebida.nome)}</strong><small>Já na ficha: café para ${number(bebida.cafeProntoMl)} ml · água ${number(bebida.aguaNaFichaMl)} ml · leite líquido ${number(bebida.leiteLiquidoNaFichaMl)} ml${bebida.cafePoNaFichaGramas ? ` · pó ${number(bebida.cafePoNaFichaGramas)} g` : ''}</small></div>${isSemiSolid ? '<span>Porção em gramas na ficha técnica.</span>' : `<label>Volume pronto (ml)<input class="ready-volume" type="number" min="0" step="0.1" value="${escape(saved.volumeProntoMl ?? '')}" placeholder="${escape(bebida.volumeSugestao)}"></label>`}<label>Água adicional (ml)<input class="extra-water" type="number" min="0" step="0.1" value="${escape(saved.aguaAdicionadaMl ?? '')}"></label>${bebida.cafeProntoMl && !bebida.cafePoNaFichaGramas ? `<label>Café em pó (g)<input class="coffee-powder" type="number" min="0" step="0.1" value="${escape(saved.cafePoGramas ?? '')}"></label>` : '<span></span>'}`;
+                    row.querySelectorAll('input').forEach((input) => input.addEventListener('input', () => { row.dataset.origem = 'informado'; render(); }));
+                    beverageContainer.append(row);
+                });
+                render();
+            };
+            monthChoice.addEventListener('change', loadMonth);
+            documentRef.getElementById('addExtra').addEventListener('click', () => { addExtra(); render(); });
+            documentRef.getElementById('printPurchase').addEventListener('click', () => { if (report) janela.print(); });
+            saveButton.addEventListener('click', async () => {
+                if (!report) return;
+                saveButton.disabled = true;
+                status.textContent = 'Salvando...';
+                try {
+                    await this.salvarFichaComprasGeral(report);
+                    dados.fichas_compras ||= {};
+                    dados.fichas_compras[report.mes] = { ...dados.fichas_compras[report.mes], pessoasAdicionais: report.pessoasAdicionais, receitasBebidas: report.receitasBebidas };
+                    status.textContent = 'Ficha salva';
+                } catch (error) {
+                    console.error('Falha ao salvar a Ficha de Compras Geral.', error);
+                    status.textContent = 'Não foi possível salvar a ficha.';
+                } finally {
+                    saveButton.disabled = false;
+                }
+            });
+            loadMonth();
+        } catch (error) {
+            console.error('Falha ao gerar a Ficha de Compras Geral.', error);
+            janela.document.body.textContent = error.message || 'Não foi possível gerar a ficha.';
+        }
+    }
+
+    async salvarFichaComprasGeral(report) {
+        if (!this.isOrganizationPatientSelected() || !/^\d{4}-\d{2}$/.test(report?.mes)) throw new Error('Ficha de compras inválida.');
+        const ref = doc(db, 'planos_alimentares', this.userInfo.login);
+        await runTransaction(db, async (transaction) => {
+            const snapshot = await transaction.get(ref);
+            if (!snapshot.exists()) throw new Error('Plano Geral não encontrado.');
+            const fichas = { ...(snapshot.data().fichas_compras || {}) };
+            const savedGoals = fichas[report.mes]?.metasPromocionaisPorCiclo || {};
+            const promotionalGoal = Object.keys(savedGoals).length ? calcularMetasPromocionaisPorCiclo(report, savedGoals) : null;
+            fichas[report.mes] = {
+                id: `FCG-${report.mes}`,
+                titulo_exibicao: 'Ficha de Compras Geral',
+                mes: report.mes,
+                pacientesPlanoGeral: report.pacientes,
+                pessoasAdicionais: report.pessoasAdicionais,
+                receitasBebidas: report.receitasBebidas,
+                avisos: report.avisos,
+                totalPessoas: report.pessoas,
+                limiteLeiteMlPessoaDia: report.limiteLeiteMlPessoaDia || 0,
+                ajustesPrecos: fichas[report.mes]?.ajustesPrecos || {},
+                ajustesReceitas: fichas[report.mes]?.ajustesReceitas || {},
+                metasPromocionaisPorCiclo: savedGoals,
+                metaPromocionalTotal: promotionalGoal?.total || 0,
+                metaPromocionalMediaDiaria: promotionalGoal?.mediaPorPessoaDia || 0,
+                criterioMetaPromocional: fichas[report.mes]?.criterioMetaPromocional || '',
+                cenarioPrecosSalvador: fichas[report.mes]?.cenarioPrecosSalvador || {},
+                datasReferenciaPrecos: report.datasReferenciaPrecos,
+                ciclos: report.ciclos,
+                alimentos: report.alimentos,
+                custoTotal: report.custoTotal,
+                atualizadoEm: new Date().toISOString()
+            };
+            transaction.update(ref, { fichas_compras: fichas });
+        });
+    }
+
+    async abrirDistribuicaoMensalOrganizacao() {
         if (!this.isOrganizationPatientSelected()) return;
         const cycles = this.planosList.map((plano) => {
             const match = this.normalizarBusca(plano.titulo_exibicao || '').match(/(?:^|[^a-z0-9])c\s*0?(10|[1-9])(?=$|[^0-9])/);
@@ -1299,6 +1522,36 @@ document.getElementById('saveSheet').addEventListener('click',async()=>{const bu
         const mealsJson = JSON.stringify(this.getRefeicoesPlano().map((meal) => ({ id: meal.id, title: meal.titulo }))).replace(/</g, '\\u003c');
         const windowRef = window.open('', '_blank');
         if (!windowRef) return alert('Permita pop-ups para abrir o Card&aacute;pio Mensal de Distribui&ccedil;&atilde;o.');
+        windowRef.document.write('<p style="font:14px Arial,sans-serif;padding:20px">Carregando volumes das bebidas...</p>');
+        const beverageVolumes = {};
+        try {
+            const snapshot = await getDoc(doc(db, 'planos_alimentares', this.userInfo.login));
+            const data = snapshot.data() || {};
+            for (const ficha of Object.values(data.fichas_tecnicas || {})) {
+                const mes = ficha.mes;
+                if (!/^\d{4}-\d{2}$/.test(mes) || !/^C(?:10|[1-9])$/.test(ficha.id)) continue;
+                const recipes = data.fichas_compras?.[mes]?.receitasBebidas || {};
+                for (const [preparationId, preparation] of Object.entries(ficha.preparacoes || {})) {
+                    const [meal, ...nameParts] = preparationId.split('|');
+                    const name = nameParts.join('|');
+                    if (!/café|suco|vitamina|smoothie|leite com|chá|chocolate cremoso/i.test(name)) continue;
+                    const configured = numeroFichaCompras(recipes[`${ficha.id}|${preparationId}`]?.volumeProntoMl);
+                    const fallback = /pão|biscoito|bolo|torrada/i.test(name) ? NaN : numeroFichaCompras(preparation.pesoPorcao);
+                    const volume = Number.isFinite(configured) && configured > 0 ? configured : fallback;
+                    if (!Number.isFinite(volume) || volume <= 0) continue;
+                    beverageVolumes[mes] ||= {};
+                    beverageVolumes[mes][ficha.id] ||= {};
+                    beverageVolumes[mes][ficha.id][meal] ||= [];
+                    const origin = String(recipes[`${ficha.id}|${preparationId}`]?.origem || '');
+                    beverageVolumes[mes][ficha.id][meal].push({ name, volume, estimated: !(Number.isFinite(configured) && configured > 0) || origin.startsWith('estimativa') });
+                }
+            }
+        } catch (error) {
+            console.error('Falha ao carregar volumes das bebidas.', error);
+            windowRef.document.body.textContent = 'Não foi possível carregar os volumes das bebidas. Tente novamente.';
+            return;
+        }
+        const beverageVolumesJson = JSON.stringify(beverageVolumes).replace(/</g, '\\u003c');
         const logo = window.location.origin + '/imagens/logo.png';
         const nutritionistLogo = window.location.origin + '/imagens/logo_nutricionista_grazielle_matos.jpeg';
         const institutionName = String(this.organizationConfig?.nome_org || this.userInfo.organization || 'Organização')
@@ -1349,6 +1602,7 @@ body{font:12px Arial,sans-serif;color:#172554;margin:0;background:#f8fafc}
 .distribution-meal strong{display:block;flex:0 0 auto;color:#334155;font-weight:700}.distribution-meal.shaded{background:#e2e8f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.distribution-meal.shaded textarea{background:transparent}
 .distribution-meal textarea{display:block;flex:0 0 auto;width:100%;height:auto;min-height:0;resize:none;overflow:hidden;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;background:#fff;font:9pt/11pt Arial,sans-serif;color:#172554}
 .distribution-meal-print{display:none;min-height:0;padding:.6mm;border:.15mm solid #cbd5e1;border-radius:.5mm;color:#172554;font:9pt/11pt Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.beverage-hint{display:block;color:#475569;font-size:7pt;line-height:1.1}
 .distribution-meal textarea:disabled{background:#f1f5f9;color:#64748b;font-style:italic}
 body.measuring-print .month-page{width:281mm;height:194mm;min-height:0;max-width:none;margin:0;padding:0;box-shadow:none}
 body.measuring-print .month-days{min-height:0}
@@ -1360,7 +1614,7 @@ body.measuring-print .distribution-meal{margin:.25mm 0;font-size:9pt;line-height
 body.measuring-print .distribution-meal textarea{display:none}
 body.measuring-print .distribution-meal-print{display:block}
 @media screen{body{padding:12px}.month-page{height:auto;min-height:190mm;max-width:1400px;margin:0 auto 16px;padding:12px;box-shadow:0 3px 20px #0002}.month-days{min-height:160mm}.weekdays .dow{padding:6px;font-size:13px}.month-days .day{padding:5px}.month-days .day h2{font-size:14px}.cycle{font-size:10px}.distribution-meal{font-size:12px;line-height:1.2;margin:2px 0}.distribution-meal textarea{padding:4px;font-size:12px;line-height:15px}.print-overflow-page{display:none}}
-@media print{.controls,.month-page.print-overflowed{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{display:none}.distribution-meal-print{display:block}.distribution-meal.shaded .distribution-meal-print{background:transparent}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-overflow-page .weekdays,.print-overflow-page .month-days{display:block}.print-overflow-page .month-days .day{width:100%}}
+@media print{.controls,.month-page.print-overflowed,.beverage-hint{display:none}.month-page{height:194mm;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}.month-page:last-child{break-after:auto;page-break-after:auto}.distribution-meal textarea{display:none}.distribution-meal-print{display:block}.distribution-meal.shaded .distribution-meal-print{background:transparent}.weekdays .dow{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-overflow-page .weekdays,.print-overflow-page .month-days{display:block}.print-overflow-page .month-days .day{width:100%}}
 </style>
 </head>
 <body>
@@ -1368,6 +1622,7 @@ body.measuring-print .distribution-meal-print{display:block}
 <main id="calendar"></main>
 <script>
 const cycles=${cyclesJson};
+const beverageVolumes=${beverageVolumesJson};
 const meals=${mealsJson};
 const logo=${JSON.stringify(logo)};
 const nutritionistLogo=${JSON.stringify(nutritionistLogo)};
@@ -1406,7 +1661,7 @@ function render(){
    const mealFields=meals.map((meal,index)=>{
     const disabled=inPeriod?"":" disabled";
     const placeholder=inPeriod?"":" placeholder=\\"Fora do periodo\\"";
-    return "<div class=\\"distribution-meal"+(index%2===1?" shaded":"")+"\\"><strong>"+esc(meal.title)+"</strong><textarea rows=\\"1\\" data-day=\\""+day+"\\" data-meal=\\""+meal.id+"\\" aria-label=\\""+esc(meal.title)+" dia "+pad(day)+"\\""+disabled+placeholder+">"+esc(saved[meal.id]||"")+"</textarea><div class=\\"distribution-meal-print\\" aria-hidden=\\"true\\"></div></div>";
+    return "<div class=\\"distribution-meal"+(index%2===1?" shaded":"")+"\\"><strong>"+esc(meal.title)+"</strong><textarea rows=\\"1\\" data-day=\\""+day+"\\" data-meal=\\""+meal.id+"\\" aria-label=\\""+esc(meal.title)+" dia "+pad(day)+"\\""+disabled+placeholder+">"+esc(saved[meal.id]||"")+"</textarea><div class=\\"distribution-meal-print\\" aria-hidden=\\"true\\"></div><small class=beverage-hint></small></div>";
    }).join("");
    cells.push("<section class=\\"day\\"><h2><strong>"+pad(day)+"</strong><span class=\\"cycle\\">C"+cycle+"</span></h2>"+mealFields+"</section>");
   }
@@ -1458,7 +1713,24 @@ function fitMealField(field){
  const border=(parseFloat(style.borderTopWidth)||0)+(parseFloat(style.borderBottomWidth)||0);
  field.style.height=Math.ceil(Math.max(field.offsetHeight,field.scrollHeight+border))+"px";
  const printed=field.nextElementSibling;
- if(printed)printed.textContent=field.value+String.fromCharCode(8203);
+ if(printed){
+  const month=document.getElementById("monthChoice").value;
+  const cycle="C"+((Number(field.dataset.day)-1)%10+1);
+  const available=beverageVolumes[month]?.[cycle]?.[field.dataset.meal]||[];
+  let text=field.value;
+  const hints=[];
+  [...available].sort((a,b)=>b.name.length-a.name.length).forEach(item=>{
+   const index=text.toLocaleLowerCase("pt-BR").indexOf(item.name.toLocaleLowerCase("pt-BR"));
+   if(index<0)return;
+   const label=(item.estimated?"≈":"")+Number(item.volume).toLocaleString("pt-BR")+" ml";
+   hints.push(item.name+": "+label);
+   const after=index+item.name.length;
+   if(!/^\\s*\\([^)]*ml\\)/i.test(text.slice(after)))text=text.slice(0,after)+" ("+label+")"+text.slice(after);
+  });
+  printed.textContent=text+String.fromCharCode(8203);
+  const hint=printed.nextElementSibling;
+  if(hint)hint.textContent=hints.join(" · ");
+ }
 }
 calendar.addEventListener("input",event=>{
  const field=event.target.closest("textarea[data-day]");
