@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularFichaComprasGeral, calcularMetaPromocional, calcularMetasPromocionaisPorCiclo, sugerirReceitaBebida } from '../scripts_telas/ficha_compras_geral.js';
+import { calcularFichaComprasGeral, calcularMetaPromocional, calcularMetasPromocionaisPorCiclo, calcularFaixaCustoEstimado, sugerirReceitaBebida } from '../scripts_telas/ficha_compras_geral.js';
 
 const ciclos = Array.from({ length: 10 }, (_, index) => ({
     id: `C${index + 1}`,
@@ -76,4 +76,10 @@ test('pondera as metas de C1 a C10 pelos dias de uso', () => {
     assert.equal(resumo.total, 9608.76);
     assert.equal(resumo.linhas[0].custoMes, 1257.48);
     assert.equal(resumo.diferencaReferencia, 3913.14);
+});
+
+test('mantém a faixa estimada proporcional ao custo quando muda o número de pessoas', () => {
+    const referencia = { minimo: 9417.36, maximo: 13521.90 };
+    assert.deepEqual(calcularFaixaCustoEstimado(13521.90, referencia), referencia);
+    assert.deepEqual(calcularFaixaCustoEstimado(27043.80, referencia), { minimo: 18834.72, maximo: 27043.80 });
 });

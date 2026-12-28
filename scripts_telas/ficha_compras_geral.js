@@ -63,6 +63,19 @@ export function calcularMetasPromocionaisPorCiclo({ ciclos, pessoas, dias, custo
     };
 }
 
+export function calcularFaixaCustoEstimado(custoTotal, faixaReferencia) {
+    const minimo = numeroFichaCompras(faixaReferencia?.minimo);
+    const maximo = numeroFichaCompras(faixaReferencia?.maximo);
+    if (!Number.isFinite(custoTotal) || custoTotal < 0 || !Number.isFinite(minimo)
+        || !Number.isFinite(maximo) || minimo < 0 || maximo <= 0 || minimo > maximo) {
+        throw new Error('Faixa de custo estimado inválida.');
+    }
+    return {
+        minimo: Math.round(custoTotal * minimo / maximo * 100) / 100,
+        maximo: Math.round(custoTotal * 100) / 100
+    };
+}
+
 export function calcularFichaComprasGeral({ mes, pacientes, pessoasAdicionais = [], receitasBebidas = {}, ciclos, limiteLeiteMlPessoaDia = null }) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) throw new Error('Mês inválido.');
     const [ano, numeroMes] = mes.split('-').map(Number);
