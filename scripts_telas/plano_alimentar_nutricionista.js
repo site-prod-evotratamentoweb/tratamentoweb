@@ -8,6 +8,7 @@ import { ACIDOS_GRAXOS_TACO } from './base_acidos_graxos_taco.js';
 import { quantidadeTotalInstitucional } from './quantidade_institucional.js';
 import { obterIdCicloPlano, expandirDistribuicaoMensal, compactarDistribuicaoMensal, encontrarFichaTecnica } from './plano_alimentar_ciclos.js';
 import { calcularFichaComprasGeral, calcularMetasPromocionaisPorCiclo, calcularFaixaCustoEstimado, numeroFichaCompras, sugerirReceitaBebida } from './ficha_compras_geral.js';
+import { MapaDietasDerivacoes } from './mapa_dietas_derivacoes.js';
 import { 
     db,
     collection, 
@@ -864,7 +865,8 @@ export class PlanoAlimentarNutricionista {
 
         return planosOrdenados.map((plano, index) => {
             const planoAtual = !this.isInactivePatientSelected() && this.isPlanoAtual(plano, planosOrdenados, index);
-            const organizationMode = this.isOrganizationPatientSelected();            
+            const organizationMode = this.isOrganizationPatientSelected();
+            
             return `
                 <div class="plano-card" style="
                     background: white;
@@ -914,7 +916,7 @@ export class PlanoAlimentarNutricionista {
                 <p style="color:#64748b;">Use Novo Plano Alimentar para criar o primeiro cardápio institucional.</p>
             </div>`
             : this.renderPlanosList();
-        return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('ficha-tecnica-mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal Técnico</button><button type="button" onclick="window.planoAlimentarInstance.abrirDistribuicaoMensalOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal de Distribuição</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaComprasGeral()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha de Compras Geral</button><button type="button" onclick="window.planoAlimentarInstance.imprimirMapaDietasDerivacoes()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#7c3aed;color:white;font-weight:700;cursor:pointer;">Mapa de Dietas e Derivações</button><small style="align-self:center;color:#64748b;">Visualização e impressão institucional</small></div>${planos}`;
+        return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('ficha-tecnica-mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal Técnico</button><button type="button" onclick="window.planoAlimentarInstance.abrirDistribuicaoMensalOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal de Distribuição</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaComprasGeral()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha de Compras Geral</button><button type="button" onclick="window.planoAlimentarInstance.abrirEditorMapaDietasDerivacoes()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#7c3aed;color:white;font-weight:700;cursor:pointer;">Mapa de Dietas e Derivações</button></div>${planos}`;
     }
 
     async abrirCalendarioOrganizacao(tipo = 'mensal') {
@@ -994,50 +996,20 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         windowRef.document.close();
     }
 
-    async imprimirMapaDietasDerivacoes() {
+    async abrirEditorMapaDietasDerivacoes() {
         if (!this.isOrganizationPatientSelected()) return;
-        const janela = window.open('', '_blank');
-        if (!janela) return alert('Permita pop-ups para abrir o mapa de dietas e derivações.');
-        janela.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Mapa de Dietas e Derivações</title><p>Carregando dados atuais dos pacientes...</p></html>');
         try {
-            const patients = await this.funcoes.loadPacientesList(this.userInfo.login, {
-                throwOnError: true, includeDietFields: true
+            const editor = new MapaDietasDerivacoes({
+                pacientes: this.pacientesList,
+                organizacao: this.organizationConfig?.nome_org || this.userInfo.organization || 'Instituição',
+                profissional: this.userInfo.login
             });
-            patients.sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'));
-            this.abrirMapaDietasDerivacoes(patients, janela);
+            await editor.abrir();
+            this.mapaDietasEditor = editor;
         } catch (error) {
-            console.error('Erro ao carregar mapa de dietas e derivações:', error);
-            janela.close();
-            alert('Não foi possível carregar os dados atuais do mapa de dietas e derivações.');
+            console.error('Erro ao abrir o mapa de dietas e derivações:', error);
+            alert('Não foi possível abrir o mapa de dietas e derivações. Verifique as permissões do Firestore.');
         }
-    }
-
-    abrirMapaDietasDerivacoes(patients, janela) {
-        const bedsByLogin = new Map(patients.map((patient) => [patient.login, String(patient.leito || '').trim()]));
-        const hasDerivation = (patient) => Boolean(patient.preparacao_base_derivacao || patient.alteracao_derivacao
-            || patient.substituicao_derivacao || patient.consistencia_prescrita || patient.derivacoes_cardapio);
-        const specialCount = patients.filter((patient) => patient.tipo_dieta === 'especial').length;
-        const derivationCount = patients.filter(hasDerivation).length;
-        const value = (text) => text ? this.escapeHtml(String(text)) : '—';
-        const rows = patients.map((patient) => {
-            const diet = patient.tipo_dieta === 'especial' ? 'Especial'
-                : patient.tipo_dieta === 'normal' ? 'Normal' : value(patient.tipo_dieta || 'Não informada');
-            const details = [
-                patient.dieta_especial_detalhes ? `<strong>Dieta:</strong> ${value(patient.dieta_especial_detalhes)}` : '',
-                patient.derivacoes_cardapio ? `<strong>Derivações:</strong> ${value(patient.derivacoes_cardapio)}` : ''
-            ].filter(Boolean).join('<br>') || '—';
-            const period = patient.periodo_inicio || patient.periodo_fim
-                ? `<br>Vigência: ${value(patient.periodo_inicio || 'início não informado')} a ${value(patient.periodo_fim || 'fim não informado')}` : '';
-            const registeredBed = bedsByLogin.get(String(patient.login || '').trim()) || '';
-            const bed = registeredBed ? `Leito: ${value(registeredBed)}` : patient.tipo_dieta === 'especial'
-                ? '<span class="manual-bed">Leito: <span class="bed-line" aria-label="Espaço para preencher o leito à mão"></span></span>'
-                : 'Leito: —';
-            return `<tr><td><strong>${value(patient.nome || 'Nome não informado')}</strong><br><small>${value(patient.login || 'Login não informado')}<br>${bed}${period}</small></td><td>${diet}</td><td>${value(patient.alteracao_derivacao)}</td><td>${value(patient.substituicao_derivacao)}</td><td>${value(patient.preparacao_base_derivacao)}</td><td>${value(patient.consistencia_prescrita)}</td><td>${details}</td></tr>`;
-        }).join('');
-        const content = `<p class="map-note"><strong>MAPA DE DIETAS E DERIVAÇÕES · ACESSO RESTRITO.</strong> ${patients.length} pacientes ativos; ${specialCount} com dieta especial e ${derivationCount} com derivação registrada. Conferir com a prescrição e o prontuário vigentes antes do preparo ou da oferta. Campos vazios não autorizam inferir restrições ou consistência.</p><table class="map-table"><colgroup><col style="width:14%"><col style="width:8%"><col style="width:16%"><col style="width:15%"><col style="width:14%"><col style="width:11%"><col style="width:22%"></colgroup><thead><tr><th>Paciente / login / leito</th><th>Dieta</th><th>Não ofertar do cardápio base</th><th>Substituição</th><th>Preparação-base</th><th>Consistência</th><th>Detalhes da dieta e derivações</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nenhum paciente ativo encontrado. Conferir os registros vigentes antes do uso.</td></tr>'}</tbody></table><p class="map-note">Dado de saúde sensível: acesso somente à equipe que necessita destas informações. Material complementar de consultoria; não substitui a prescrição individual, o prontuário, o Manual de Boas Práticas ou os POPs, nem designa a consultora como RT/ARAAN. Referências: RDC Anvisa nº 502/2021, arts. 13 e 44–46; Resolução CFN nº 600/2018, Anexo II; LGPD, arts. 5º, II, 6º e 11.</p>`;
-        const styles = '.map-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt}.map-table th,.map-table td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.map-table th{background:#eef2ff;color:#1a237e}.map-table small{font-size:7.5pt;color:#475569}.manual-bed{white-space:nowrap}.bed-line{display:inline-block;width:23mm;height:4mm;border-bottom:1px solid #334155;vertical-align:baseline}.map-note{font-size:9pt;line-height:1.4;color:#475569;margin:8px 0}@media print{.map-table thead{display:table-header-group}.map-table tr{break-inside:avoid}}';
-        this.planoImpressaoAtual = null;
-        this.abrirDocumentoImpressaoCardapio('Mapa de Dietas e Derivações', content, styles, janela);
     }
 
     async abrirFichaTecnicaPlano(planoId, monthKey = null, existingWindow = null) {
