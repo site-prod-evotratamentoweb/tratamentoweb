@@ -1205,30 +1205,58 @@ ${recipeReferences}
 .sheet-page:first-of-type .fields{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet-page:first-of-type .fields label{display:flex;align-items:center;gap:0;white-space:nowrap}.sheet-page:first-of-type .fields input{width:72px;flex:0 0 72px}.sheet-page:first-of-type .fields input[type=date]{width:112px;flex-basis:112px}
 @media print{.sheet-page:nth-of-type(2)[data-cycle="10"]{padding:5mm}.sheet-page:nth-of-type(2)[data-cycle="10"] .block{margin:2px 0}.sheet-page:nth-of-type(2)[data-cycle="10"] th,.sheet-page:nth-of-type(2)[data-cycle="10"] td{padding:.5px 1.5px}}
 /* Compactação restrita aos ciclos cuja ficha excede as três folhas A4. */
-.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]){padding:4mm}
-.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-header{min-height:14mm;margin-bottom:1mm;padding-bottom:.5mm;grid-template-columns:88mm minmax(0,1fr) 72mm;gap:2mm}
-.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-stamp div{height:10mm}
-.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-heading h1{font-size:10pt}
-.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-heading small,.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-institution{font-size:6.5pt}
-.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .block{margin:1px 0}
-.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .block h2{font-size:10px;margin-bottom:2px}
-.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]){--prep-line-height:11px;--prep-header-height:22px}
-.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-block h2{font-size:11px}
-.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody td,.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody input,.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody .print-value{font-size:9px;line-height:11px}
-.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) table{font-size:8.5px;line-height:1}
+.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]){padding:5mm}
+.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-header{min-height:17mm;margin-bottom:2mm;padding-bottom:.5mm;grid-template-columns:96mm minmax(0,1fr) 76mm;gap:2mm}
+.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-stamp div{height:13mm}
+.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-heading h1{font-size:12pt}
+.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-heading small,.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-institution{font-size:7pt}
+.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .block{margin:2px 0}
+.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .block h2{font-size:12px;margin-bottom:3px}
+.sheet-page:first-of-type[data-cycle="2"]{--prep-line-height:19px;--prep-header-height:38px}
+.sheet-page:first-of-type[data-cycle="5"]{--prep-line-height:18px;--prep-header-height:36px}
+.sheet-page:first-of-type[data-cycle="7"]{--prep-line-height:19px;--prep-header-height:38px}
+.sheet-page:first-of-type[data-cycle="8"]{--prep-line-height:17px;--prep-header-height:34px}
+.sheet-page:first-of-type[data-cycle="10"]{--prep-line-height:16px;--prep-header-height:32px}
+.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-block h2{font-size:14px}
+.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody td,.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody input,.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody .print-value{font-size:10px;line-height:var(--prep-line-height)}
+.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) table{font-size:9.5px;line-height:1}
+.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) table{table-layout:fixed}
+.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(1){width:9%}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(2){width:24%}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(3){width:16%}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(4){width:14%}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(5),.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(6){width:9%}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(7),.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(8){width:5%}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) thead th:nth-child(9){width:9%}
 .sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) th,.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) td{padding:.5px 1px}
-.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) input,.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-print-value{font-size:8px;line-height:1}
-.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-print-value{font-size:6.5px;line-height:1}
-.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) table{font-size:8px;line-height:1}
+.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) input,.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-print-value{font-size:9px;line-height:1}
+.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-print-value{font-size:7px;line-height:1}
+.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) table{font-size:8.5px;line-height:1.05}
 .sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) th,.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) td{padding:.5px 1px}
-.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references{font-size:7px;line-height:1.05;margin:2px 0;padding:2px}
-.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references h2{font-size:8px;margin-bottom:2px}
+.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references{font-size:8px;line-height:1.1;margin:3px 0;padding:3px}
+.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references h2{font-size:10px;margin-bottom:3px}
 .sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references li{margin-bottom:0}
 .sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references p{margin-top:2px}
 @media screen{.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]){width:297mm;max-width:100%;min-height:210mm}}
 @media screen{.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table td{padding:1px}.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table input{min-height:16px;height:16px;padding:0 1px;font-size:8px}.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table textarea{min-height:24px;height:24px;padding:1px;font-size:8px;line-height:1.05;resize:vertical}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) input,.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) select{min-height:15px;height:15px;padding:0 1px;font-size:8px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-editor{margin-top:0;font-size:7px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-editor summary{font-size:7px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-editor textarea{height:auto;min-height:45px;font-size:9px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) td{padding:1px}}
 @media screen{.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table textarea{min-height:18px;height:18px}.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .fields input{min-height:16px;height:16px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) table{font-size:7px;line-height:1}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) td{padding:0 1px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) input,.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) select{min-height:12px;height:12px;padding:0;font-size:7px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-editor:not([open]){display:inline-block;margin-left:2px}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-editor:not([open]) summary{display:inline;font-size:0}.sheet-page:nth-of-type(2):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .purchase-editor:not([open]) summary::after{content:'✎';font-size:9px;font-weight:700}}
+@media screen{.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]){padding:4mm}.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-header{min-height:14mm;margin-bottom:1mm;grid-template-columns:88mm minmax(0,1fr) 72mm}.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-stamp div{height:10mm}.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .sheet-heading h1{font-size:10pt}.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .block{margin:1px 0}.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .block h2{font-size:10px;margin-bottom:2px}.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-block h2{font-size:11px}.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody td,.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody input,.sheet-page:first-of-type:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .preparation-table tbody .print-value{font-size:8px;line-height:11px}.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) table{font-size:8px;line-height:1}.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) th,.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) td{padding:.5px 1px}.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references{font-size:7px;line-height:1.05;margin:2px 0;padding:2px}.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]) .references h2{font-size:8px;margin-bottom:2px}}
 @media print{.sheet-page:is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"],[data-cycle="10"]){width:297mm;max-width:297mm;min-height:0;break-inside:avoid;page-break-inside:avoid}}
+@media print{
+.sheet-page:first-of-type[data-cycle="2"]{padding:7mm;--prep-line-height:20px;--prep-header-height:40px}
+.sheet-page:first-of-type[data-cycle="2"] .sheet-header{min-height:18mm;margin-bottom:2mm}
+.sheet-page:first-of-type[data-cycle="7"]{padding:6mm;--prep-line-height:20px;--prep-header-height:40px}
+.sheet-page:first-of-type[data-cycle="7"] .sheet-header{min-height:18mm}
+.sheet-page:first-of-type:is([data-cycle="5"],[data-cycle="10"]){padding:3mm}
+.sheet-page:first-of-type:is([data-cycle="5"],[data-cycle="10"]) .sheet-header{min-height:15mm;margin-bottom:1mm}
+.sheet-page:first-of-type:is([data-cycle="5"],[data-cycle="10"]) .sheet-stamp div{height:11mm}
+.sheet-page:nth-of-type(2)[data-cycle="10"]{padding:2mm}
+.sheet-page:nth-of-type(2)[data-cycle="10"] .sheet-header{min-height:15mm;margin-bottom:1mm}
+.sheet-page:nth-of-type(2)[data-cycle="10"] .sheet-stamp div{height:11mm}
+.sheet-page:nth-of-type(2)[data-cycle="10"] table{font-size:9px;line-height:1}
+.sheet-page:nth-of-type(2)[data-cycle="10"] th,.sheet-page:nth-of-type(2)[data-cycle="10"] td{padding:0 1px}
+.sheet-page:nth-of-type(2)[data-cycle="10"] input,.sheet-page:nth-of-type(2)[data-cycle="10"] .preparation-print-value{font-size:8.5px;line-height:1;padding:0}
+.sheet-page:nth-of-type(2)[data-cycle="10"] thead th:nth-child(2){width:30%}
+.sheet-page:nth-of-type(2)[data-cycle="10"] thead th:nth-child(3){width:12%}
+.sheet-page:nth-of-type(2)[data-cycle="10"] thead th:nth-child(7),.sheet-page:nth-of-type(2)[data-cycle="10"] thead th:nth-child(8){width:4%}
+.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"]) table{font-size:9px;line-height:1.08}
+.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"]) th,.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"]) td{padding:1px}
+.sheet-page:nth-of-type(3):is([data-cycle="2"],[data-cycle="5"],[data-cycle="7"],[data-cycle="8"]) .references{font-size:8.5px;line-height:1.13}
+}
 </style></head><body><article class="sheet-page" data-cycle="${ciclo}">${sheetHeader(1)}<section class="block preparation-block"><h2>Preparações · Cardápio de Distribuição (1 porção)</h2><table class="preparation-table"><colgroup><col style="width:9%"><col style="width:14%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:40%"><col style="width:18%"></colgroup><thead><tr><th>Refeição</th><th>Preparação</th><th>Rendimento<br>pronto (g)</th><th>Peso da<br>porção (g)</th><th>Tempo total<br>de preparo</th><th>Modo de preparo</th><th>Equipamentos</th></tr></thead><tbody>${preparationRows}</tbody></table></section><section class="block"><h2>Custos</h2>${costNoteHtml}<div class="fields"><label><span>Custo total do cardápio: R$</span><input id="custoTotal" value="${e(salvo.custoTotal || '')}"></label><label><span>Custo por porção: R$</span><input id="custoPorcao" value="${e(salvo.custoPorcao || '')}"></label><label><span>Data de referência dos preços: </span><input type="date" id="dataPrecos" value="${e(salvo.dataPrecos || '')}"></label></div></section></article><article class="sheet-page" data-cycle="${ciclo}">${sheetHeader(2)}<section class="block"><h2>Ingredientes e medidas</h2><table><thead><tr><th>Refeição</th><th>Ingrediente do cardápio</th><th>Preparação</th><th>Quantidade cadastrada</th><th>Peso líquido</th><th>Peso bruto</th><th>FC</th><th>IC</th><th>Custo (R$)</th></tr></thead><tbody id="ingredientRows">${ingredientRows}</tbody></table></section></article><article class="sheet-page" data-cycle="${ciclo}">${sheetHeader(3)}<section class="block"><h2>Nutrição · valores da base cadastrada</h2><table><thead><tr><th>Refeição</th><th>Ingrediente</th><th>kcal</th><th>Proteínas (g)</th><th>Gorduras (g)</th><th>Gord. saturadas (g)</th><th>Gord. trans (g)</th><th>Carboidratos (g)</th><th>Fibras (g)</th><th>Sódio (mg)</th></tr></thead><tbody>${nutritionRows || '<tr><td colspan="10">Sem composição nutricional cadastrada.</td></tr>'}<tr class="grand-total"><th colspan="2">Total do cardápio</th><th>${this.formatarNumero(total.kcal, 1)}</th><th>${this.formatarNumero(total.proteinas, 1)}</th><th>${this.formatarNumero(total.gorduras, 1)}</th><th>${nutrientValue(total.gordurasSaturadas)}</th><th>${nutrientValue(total.gordurasTrans)}</th><th>${this.formatarNumero(total.carboidratos, 1)}</th><th>${nutrientValue(total.fibras)}</th><th>${nutrientValue(total.sodio)}</th></tr></tbody></table></section>${referenciasHtml}</article><div class="actions"><label class="month-control">Mês <select id="monthChoice">${mesesHtml}</select></label><button type="button" id="saveSheet">Salvar ficha</button><button type="button" onclick="window.print()">Baixar PDF / Imprimir</button></div><script>
 const planId=${planIdJson};const monthKey=${mesJson};
 document.querySelectorAll('.sheet-page')[1].dataset.cycle=${JSON.stringify(ciclo)};
@@ -1305,23 +1333,6 @@ function groupMealLabels(){
   finish();
  });
 }
-function fitSheetPages(){
- const pages=[...document.querySelectorAll('.sheet-page')];
- const maxHeight=210*96/25.4-8;
- const printLayout=window.matchMedia('print').matches;
- const cycle=pages[0]?.dataset.cycle;
- if(!['2','5','8','10'].includes(cycle))return;
- if(!printLayout)return;
- pages.forEach((page,index)=>{
-  if(index===0)return;
-  if(page.getBoundingClientRect().height>maxHeight)page.classList.add('sheet-page-tight');
-  for(let attempt=0;attempt<3&&page.getBoundingClientRect().height>maxHeight;attempt++){
-   const factor=(Number(page.style.zoom)||1)*maxHeight/page.getBoundingClientRect().height*.98;
-   page.style.zoom=String(factor);
-   page.style.width=String(100/factor)+'%';
-  }
- });
-}
 function prepareSheetPrint(){
  restoreSheetAfterPrint();
  groupIngredients();
@@ -1331,7 +1342,6 @@ function prepareSheetPrint(){
   });
  }
  groupMealLabels();
- fitSheetPages();
 }
 window.addEventListener('beforeprint',prepareSheetPrint);
 window.addEventListener('afterprint',restoreSheetAfterPrint);
