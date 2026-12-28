@@ -21,6 +21,7 @@ import {
     getDoc,
     setDoc,
     runTransaction,
+    FieldPath,
     apiAutenticada
 } from '../0_firebase_api_config.js';
 
@@ -49,6 +50,51 @@ const CATEGORIAS_ALIMENTOS_PADRAO = [
 ];
 
 const ORGANIZATION_PLAN_LOGIN = '__organization__';
+const FOOD_CACHE_KEY = 'tratamentoweb:base_alimentos_nutricionais:v2';
+const FOOD_CATALOG_ID = '_catalogo';
+const FOOD_CACHE_TTL_MS = 60 * 60 * 1000;
+let foodCache = null;
+let foodCachePromise = null;
+
+function lerCacheAlimentos() {
+    if (foodCache) return foodCache;
+    try {
+        const cached = JSON.parse(sessionStorage.getItem(FOOD_CACHE_KEY) || 'null');
+        if (cached && Date.now() - cached.savedAt < FOOD_CACHE_TTL_MS && Array.isArray(cached.items)) {
+            foodCache = cached.items;
+            return foodCache;
+        }
+    } catch (_error) { /* Cache indisponível: consultar o Firestore. */ }
+    return null;
+}
+
+function salvarCacheAlimentos(items) {
+    foodCache = items;
+    try { sessionStorage.setItem(FOOD_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), items })); }
+    catch (_error) { /* O cache em memória continua disponível. */ }
+}
+
+function verificarTamanhoCatalogo(items) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ items })).length;
+    if (bytes > 850000) throw new Error('O catálogo de alimentos está próximo do limite do Firestore. Divida a base antes de adicionar mais itens.');
+}
+
+async function consultarBaseAlimentos() {
+    const cached = lerCacheAlimentos();
+    if (cached) return cached;
+    if (!foodCachePromise) {
+        foodCachePromise = getDoc(doc(db, 'base_alimentos_nutricionais', FOOD_CATALOG_ID))
+            .then((snapshot) => {
+                if (!snapshot.exists()) throw new Error('Catálogo de alimentos não encontrado.');
+                const items = Object.entries(snapshot.data().items || {})
+                    .map(([id, data]) => ({ id, ...data }));
+                salvarCacheAlimentos(items);
+                return items;
+            })
+            .finally(() => { foodCachePromise = null; });
+    }
+    return foodCachePromise;
+}
 
 const UNIDADES_ALIMENTOS_PADRAO = [
     'Banda',
@@ -823,7 +869,6 @@ export class PlanoAlimentarNutricionista {
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'simplificado')" title="Exibir o cardápio simplificado da instituição" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Exibir Plano Simplificado</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'tecnico')" title="Exibir o plano técnico agregado da instituição" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Plano Técnico</button>
 
-                                <button type="button" onclick="window.planoAlimentarInstance.imprimirMapaDietasDerivacoesPlano('${plano.id}')" title="Abrir dietas e derivações dos pacientes vinculados ao cardápio" style="height:34px;padding:0 11px;background:#7c3aed;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Mapa de Dietas e Derivações</button>
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaPlano('${plano.id}')" title="Preencher ficha t?cnica com ingredientes crus, rendimento e preparo" style="height:34px;padding:0 11px;background:#475569;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Ficha T?cnica</button>
                             ` : `
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Plano Técnico" aria-label="Plano Técnico" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Plano T\u00e9cnico</button>
@@ -837,15 +882,15 @@ export class PlanoAlimentarNutricionista {
 
     renderOrganizationPlan() {
         const normativeNote = `<aside style="margin:0 0 10px;padding:10px 12px;border-left:4px solid #0f766e;border-radius:7px;background:#ecfdf5;color:#334155;font-size:12px;line-height:1.5;"><strong>CONSULTORIA NUTRICIONAL:</strong> estes cardápios e mapas são materiais de consultoria. A identificação da nutricionista autora não a designa como RT da ILPI/UAN nem equivale a ART/ARAAN no CRN. A consultora responde pelo serviço técnico prestado no escopo contratado; a instituição mantém o profissional formalmente designado. <strong>Obrigação normativa:</strong> manter as atividades, prescrições/registros individuais e rotinas sanitárias exigidas. <strong>Material complementar:</strong> os formatos de plano simplificado/técnico e mapas apoiam cozinha e rastreabilidade, sem substituir prontuário, prescrição, Manual de Boas Práticas ou POPs. Referências: RDC Anvisa 502/2021, arts. 13, 33 e 44–46; RDC Anvisa 216/2004, item 4.11; Resolução CFN 600/2018, art. 4º e Anexo II; Resolução CFN 795/2024; Lei Municipal de Salvador 9.525/2020, arts. 66 e 79–81; Lei BA 14.878/2025, arts. 124–140 e 210.</aside>`;
-        if (!this.planosList.length) {
-            return `<div class="empty-state" style="text-align:center;padding:60px;background:white;border-radius:1rem;">
+        const planos = !this.planosList.length
+            ? `<div class="empty-state" style="text-align:center;padding:60px;background:white;border-radius:1rem;">
                 ${normativeNote}
                 <span style="font-size:48px;opacity:.5;">📋</span>
                 <h3 style="margin-top:16px;">Nenhum Plano Geral cadastrado</h3>
                 <p style="color:#64748b;">Use Novo Plano Alimentar para criar o primeiro cardápio institucional.</p>
-            </div>`;
-        }
-        return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('ficha-tecnica-mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal Técnico</button><button type="button" onclick="window.planoAlimentarInstance.abrirDistribuicaoMensalOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal de Distribuição</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaComprasGeral()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha de Compras Geral</button><small style="align-self:center;color:#64748b;">Visualização e impressão institucional</small></div>${this.renderPlanosList()}`;
+            </div>`
+            : this.renderPlanosList();
+        return `${normativeNote}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><button type="button" onclick="window.planoAlimentarInstance.abrirCalendarioOrganizacao('ficha-tecnica-mensal')" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#1a237e;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal Técnico</button><button type="button" onclick="window.planoAlimentarInstance.abrirDistribuicaoMensalOrganizacao()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Cardápio Mensal de Distribuição</button><button type="button" onclick="window.planoAlimentarInstance.abrirFichaComprasGeral()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#475569;color:white;font-weight:700;cursor:pointer;">Ficha de Compras Geral</button><button type="button" onclick="window.planoAlimentarInstance.imprimirMapaDietasDerivacoes()" style="height:36px;padding:0 13px;border:0;border-radius:8px;background:#7c3aed;color:white;font-weight:700;cursor:pointer;">Mapa de Dietas e Derivações</button><small style="align-self:center;color:#64748b;">Visualização e impressão institucional</small></div>${planos}`;
     }
 
     async abrirCalendarioOrganizacao(tipo = 'mensal') {
@@ -925,12 +970,26 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         windowRef.document.close();
     }
 
-    imprimirMapaDietasDerivacoesPlano(planoId) {
-        const plano = this.planosList.find((item) => item.id === planoId);
-        if (!plano || !this.isOrganizationPatientSelected()) return;
-        this.planoImpressaoAtual = plano;
-        const patients = Array.isArray(plano.includedPatients) ? plano.includedPatients : [];
-        const bedsByLogin = new Map(this.pacientesList.map((patient) => [patient.login, String(patient.leito || '').trim()]));
+    async imprimirMapaDietasDerivacoes() {
+        if (!this.isOrganizationPatientSelected()) return;
+        const janela = window.open('', '_blank');
+        if (!janela) return alert('Permita pop-ups para abrir o mapa de dietas e derivações.');
+        janela.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Mapa de Dietas e Derivações</title><p>Carregando dados atuais dos pacientes...</p></html>');
+        try {
+            const patients = await this.funcoes.loadPacientesList(this.userInfo.login, {
+                throwOnError: true, includeDietFields: true
+            });
+            patients.sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'));
+            this.abrirMapaDietasDerivacoes(patients, janela);
+        } catch (error) {
+            console.error('Erro ao carregar mapa de dietas e derivações:', error);
+            janela.close();
+            alert('Não foi possível carregar os dados atuais do mapa de dietas e derivações.');
+        }
+    }
+
+    abrirMapaDietasDerivacoes(patients, janela) {
+        const bedsByLogin = new Map(patients.map((patient) => [patient.login, String(patient.leito || '').trim()]));
         const hasDerivation = (patient) => Boolean(patient.preparacao_base_derivacao || patient.alteracao_derivacao
             || patient.substituicao_derivacao || patient.consistencia_prescrita || patient.derivacoes_cardapio);
         const specialCount = patients.filter((patient) => patient.tipo_dieta === 'especial').length;
@@ -951,9 +1010,10 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
                 : 'Leito: —';
             return `<tr><td><strong>${value(patient.nome || 'Nome não informado')}</strong><br><small>${value(patient.login || 'Login não informado')}<br>${bed}${period}</small></td><td>${diet}</td><td>${value(patient.alteracao_derivacao)}</td><td>${value(patient.substituicao_derivacao)}</td><td>${value(patient.preparacao_base_derivacao)}</td><td>${value(patient.consistencia_prescrita)}</td><td>${details}</td></tr>`;
         }).join('');
-        const content = `<p class="map-note"><strong>MAPA DE DIETAS E DERIVAÇÕES · ACESSO RESTRITO.</strong> ${patients.length} pacientes vinculados a ${this.escapeHtml(plano.titulo_exibicao || 'este cardápio')}; ${specialCount} com dieta especial e ${derivationCount} com derivação registrada. Conferir com a prescrição e o prontuário vigentes antes do preparo ou da oferta. Campos vazios não autorizam inferir restrições ou consistência.</p><table class="map-table"><colgroup><col style="width:14%"><col style="width:8%"><col style="width:16%"><col style="width:15%"><col style="width:14%"><col style="width:11%"><col style="width:22%"></colgroup><thead><tr><th>Paciente / login / leito</th><th>Dieta</th><th>Não ofertar do cardápio base</th><th>Substituição</th><th>Preparação-base</th><th>Consistência</th><th>Detalhes da dieta e derivações</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nenhum paciente vinculado a este cardápio. Conferir os registros vigentes antes do uso.</td></tr>'}</tbody></table><p class="map-note">Dado de saúde sensível: acesso somente à equipe que necessita destas informações. Material complementar de consultoria; não substitui a prescrição individual, o prontuário, o Manual de Boas Práticas ou os POPs, nem designa a consultora como RT/ARAAN. Referências: RDC Anvisa nº 502/2021, arts. 13 e 44–46; Resolução CFN nº 600/2018, Anexo II; LGPD, arts. 5º, II, 6º e 11.</p>`;
+        const content = `<p class="map-note"><strong>MAPA DE DIETAS E DERIVAÇÕES · ACESSO RESTRITO.</strong> ${patients.length} pacientes ativos; ${specialCount} com dieta especial e ${derivationCount} com derivação registrada. Conferir com a prescrição e o prontuário vigentes antes do preparo ou da oferta. Campos vazios não autorizam inferir restrições ou consistência.</p><table class="map-table"><colgroup><col style="width:14%"><col style="width:8%"><col style="width:16%"><col style="width:15%"><col style="width:14%"><col style="width:11%"><col style="width:22%"></colgroup><thead><tr><th>Paciente / login / leito</th><th>Dieta</th><th>Não ofertar do cardápio base</th><th>Substituição</th><th>Preparação-base</th><th>Consistência</th><th>Detalhes da dieta e derivações</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nenhum paciente ativo encontrado. Conferir os registros vigentes antes do uso.</td></tr>'}</tbody></table><p class="map-note">Dado de saúde sensível: acesso somente à equipe que necessita destas informações. Material complementar de consultoria; não substitui a prescrição individual, o prontuário, o Manual de Boas Práticas ou os POPs, nem designa a consultora como RT/ARAAN. Referências: RDC Anvisa nº 502/2021, arts. 13 e 44–46; Resolução CFN nº 600/2018, Anexo II; LGPD, arts. 5º, II, 6º e 11.</p>`;
         const styles = '.map-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt}.map-table th,.map-table td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.map-table th{background:#eef2ff;color:#1a237e}.map-table small{font-size:7.5pt;color:#475569}.manual-bed{white-space:nowrap}.bed-line{display:inline-block;width:23mm;height:4mm;border-bottom:1px solid #334155;vertical-align:baseline}.map-note{font-size:9pt;line-height:1.4;color:#475569;margin:8px 0}@media print{.map-table thead{display:table-header-group}.map-table tr{break-inside:avoid}}';
-        this.abrirDocumentoImpressaoCardapio(`Mapa de Dietas e Derivações · ${plano.titulo_exibicao || 'Cardápio'}`, content, styles);
+        this.planoImpressaoAtual = null;
+        this.abrirDocumentoImpressaoCardapio('Mapa de Dietas e Derivações', content, styles, janela);
     }
 
     async abrirFichaTecnicaPlano(planoId, monthKey = null, existingWindow = null) {
@@ -2134,38 +2194,25 @@ loadSavedMonth();
 
     async carregarBaseAlimentos() {
         if (this.alimentosCarregados) return;
-        if (this.alimentosFichaCache?.length) {
-            this.alimentosBase = this.alimentosFichaCache;
-            this.alimentosCarregados = true;
-            return;
-        }
-
-        const ref = collection(db, 'base_alimentos_nutricionais');
-        const snapshot = await getDocs(ref);
-        this.alimentosBase = [];
-        snapshot.forEach((docSnap) => {
-            if (docSnap.id !== '_configuracoes_alimentos') {
-                this.alimentosBase.push({ id: docSnap.id, ...docSnap.data() });
-            }
-        });
+        this.alimentosBase = await consultarBaseAlimentos();
 
         if (this.alimentosBase.length === 0) {
+            const seeded = [];
             for (const alimento of this.getAlimentosIniciais()) {
-                await addDoc(ref, {
+                const payload = {
                     ...alimento,
                     fonte: alimento.fonte || 'base_inicial_editavel',
                     criado_por: this.userInfo.login,
                     data_criacao: new Date().toISOString()
-                });
+                };
+                seeded.push({ id: doc(collection(db, 'base_alimentos_nutricionais')).id, ...payload });
             }
-
-            const novoSnapshot = await getDocs(ref);
-            this.alimentosBase = [];
-            novoSnapshot.forEach((docSnap) => {
-                if (docSnap.id !== '_configuracoes_alimentos') {
-                    this.alimentosBase.push({ id: docSnap.id, ...docSnap.data() });
-                }
+            verificarTamanhoCatalogo(Object.fromEntries(seeded.map(({ id, ...data }) => [id, data])));
+            await setDoc(doc(db, 'base_alimentos_nutricionais', FOOD_CATALOG_ID), {
+                items: Object.fromEntries(seeded.map(({ id, ...data }) => [id, data]))
             });
+            this.alimentosBase = seeded;
+            salvarCacheAlimentos(seeded);
         }
 
         this.alimentosCarregados = true;
@@ -2175,17 +2222,8 @@ loadSavedMonth();
     async obterAlimentosBaseFicha() {
         if (this.alimentosCarregados) return this.alimentosBase;
         if (this.alimentosFichaCache) return this.alimentosFichaCache;
-        if (!this.alimentosFichaPromise) {
-            this.alimentosFichaPromise = getDocs(collection(db, 'base_alimentos_nutricionais'))
-                .then((snapshot) => {
-                    this.alimentosFichaCache = snapshot.docs
-                        .filter((item) => item.id !== '_configuracoes_alimentos')
-                        .map((item) => ({ id: item.id, ...item.data() }));
-                    return this.alimentosFichaCache;
-                })
-                .finally(() => { this.alimentosFichaPromise = null; });
-        }
-        return this.alimentosFichaPromise;
+        this.alimentosFichaCache = await consultarBaseAlimentos();
+        return this.alimentosFichaCache;
     }
 
     obterCategoriasDerivadas() {
@@ -3034,7 +3072,8 @@ loadSavedMonth();
                     statusChunks.push(result.statuses || {});
                 }
                 const statuses = Object.assign({}, ...statusChunks);
-                const activePatients = this.pacientesList.filter((patient) => statuses[patient.login] === true);
+                const activePatients = this.pacientesList.filter((patient) => statuses[patient.login] === true
+                    && patient.plano_individual === true);
                 const snapshots = await Promise.all(activePatients.map((patient) =>
                     getDocs(collection(db, 'planos_alimentares', this.userInfo.login, patient.login))
                 ));
@@ -3418,15 +3457,14 @@ loadSavedMonth();
         }, { merge: true });
 
         if (alimentosAlterados.length) {
-            await Promise.all(alimentosAlterados.map((alimento) => updateDoc(
-                doc(db, 'base_alimentos_nutricionais', alimento.id),
-                {
-                    unidadePadrao: alimento.unidadePadrao,
-                    gramasPorUnidade: alimento.gramasPorUnidade,
-                    atualizado_por: this.userInfo.login,
-                    data_atualizacao: new Date().toISOString()
-                }
-            )));
+            const updates = [];
+            for (const alimento of alimentosAlterados) {
+                updates.push(new FieldPath('items', alimento.id, 'unidadePadrao'), alimento.unidadePadrao);
+                updates.push(new FieldPath('items', alimento.id, 'gramasPorUnidade'), alimento.gramasPorUnidade);
+                updates.push(new FieldPath('items', alimento.id, 'atualizado_por'), this.userInfo.login);
+                updates.push(new FieldPath('items', alimento.id, 'data_atualizacao'), new Date().toISOString());
+            }
+            await updateDoc(doc(db, 'base_alimentos_nutricionais', FOOD_CATALOG_ID), ...updates);
 
             this.alimentosBase = this.alimentosBase.map((alimento) => {
                 const alterado = alimentosAlterados.find((item) => item.id === alimento.id);
@@ -3436,6 +3474,7 @@ loadSavedMonth();
             });
             this.alimentosCarregados = true;
             this.alimentosFichaCache = this.alimentosBase;
+            salvarCacheAlimentos(this.alimentosBase);
         }
 
         this.categoriasAlimentos = categorias;
@@ -3492,10 +3531,11 @@ loadSavedMonth();
         if (!alimento) return;
         if (!confirm(`Excluir ${alimento.nome}?`)) return;
 
-        await deleteDoc(doc(db, 'base_alimentos_nutricionais', foodId));
-        this.alimentosCarregados = false;
-        this.alimentosFichaCache = null;
-        await this.carregarBaseAlimentos();
+        await updateDoc(doc(db, 'base_alimentos_nutricionais', FOOD_CATALOG_ID),
+            new FieldPath('items', foodId), deleteField());
+        this.alimentosBase = this.alimentosBase.filter((item) => item.id !== foodId);
+        this.alimentosFichaCache = this.alimentosBase;
+        salvarCacheAlimentos(this.alimentosBase);
         this.sincronizarModaisAlimentos();
     }
 
@@ -3561,22 +3601,20 @@ loadSavedMonth();
     }
 
     async substituirListaAlimentos(alimentos, fonte) {
-        const ref = collection(db, 'base_alimentos_nutricionais');
-        const snapshot = await getDocs(ref);
-        await Promise.all(snapshot.docs
-            .filter((docSnap) => docSnap.id !== '_configuracoes_alimentos')
-            .map((docSnap) => deleteDoc(doc(db, 'base_alimentos_nutricionais', docSnap.id))));
-
-        await Promise.all(alimentos.map((alimento) => addDoc(ref, {
+        const updated = alimentos.map((alimento) => ({ id: doc(collection(db, 'base_alimentos_nutricionais')).id,
             ...alimento,
             fonte: alimento.fonte || fonte,
             criado_por: this.userInfo.login,
             data_criacao: new Date().toISOString()
-        })));
-
-        this.alimentosCarregados = false;
-        this.alimentosFichaCache = null;
-        await this.carregarBaseAlimentos();
+        }));
+        verificarTamanhoCatalogo(Object.fromEntries(updated.map(({ id, ...data }) => [id, data])));
+        await setDoc(doc(db, 'base_alimentos_nutricionais', FOOD_CATALOG_ID), {
+            items: Object.fromEntries(updated.map(({ id, ...data }) => [id, data]))
+        });
+        this.alimentosBase = updated;
+        this.alimentosCarregados = true;
+        this.alimentosFichaCache = updated;
+        salvarCacheAlimentos(updated);
         this.categoriasAlimentos = this.obterCategoriasDerivadas();
         this.unidadesAlimentos = this.obterUnidadesDerivadas();
         await this.salvarConfiguracoesAlimentosSilencioso();
@@ -4752,20 +4790,34 @@ loadSavedMonth();
             payload.criterio_gordurasTrans = null;
         }
 
+        let savedItem;
         if (this.alimentoEditandoId) {
-            await updateDoc(doc(db, 'base_alimentos_nutricionais', this.alimentoEditandoId), payload);
+            const { id: _id, ...previousData } = anterior || {};
+            savedItem = { ...previousData, ...payload };
+            const nextItems = this.alimentosBase.map((item) => item.id === this.alimentoEditandoId
+                ? { id: this.alimentoEditandoId, ...savedItem } : item);
+            verificarTamanhoCatalogo(Object.fromEntries(nextItems.map(({ id, ...data }) => [id, data])));
+            await updateDoc(doc(db, 'base_alimentos_nutricionais', FOOD_CATALOG_ID),
+                new FieldPath('items', this.alimentoEditandoId), savedItem);
+            this.alimentosBase = nextItems;
         } else {
-            await addDoc(collection(db, 'base_alimentos_nutricionais'), {
+            const id = doc(collection(db, 'base_alimentos_nutricionais')).id;
+            savedItem = {
                 ...payload,
                 fonte: 'custom',
                 criado_por: this.userInfo.login,
                 data_criacao: new Date().toISOString()
-            });
+            };
+            const nextItems = [...this.alimentosBase, { id, ...savedItem }];
+            verificarTamanhoCatalogo(Object.fromEntries(nextItems.map(({ id: _itemId, ...data }) => [_itemId, data])));
+            await updateDoc(doc(db, 'base_alimentos_nutricionais', FOOD_CATALOG_ID),
+                new FieldPath('items', id), savedItem);
+            this.alimentosBase = nextItems;
         }
 
-        this.alimentosCarregados = false;
-        this.alimentosFichaCache = null;
-        await this.carregarBaseAlimentos();
+        this.alimentosCarregados = true;
+        this.alimentosFichaCache = this.alimentosBase;
+        salvarCacheAlimentos(this.alimentosBase);
         this.limparFormularioAlimento();
         this.fecharModalNovoAlimento();
         this.sincronizarModaisAlimentos({ formulario: false });
@@ -5850,8 +5902,8 @@ loadSavedMonth();
         }
     }
 
-    abrirDocumentoImpressaoCardapio(subtitulo, conteudo, estilos = '') {
-        const janela = window.open('', '_blank');
+    abrirDocumentoImpressaoCardapio(subtitulo, conteudo, estilos = '', janela = null) {
+        janela ||= window.open('', '_blank');
         if (!janela) {
             alert('Permita pop-ups para imprimir o cardápio.');
             return;
@@ -5862,7 +5914,7 @@ loadSavedMonth();
             @page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172554;margin:0;background:#fff}.page{width:100%}.top{height:14mm;display:flex;align-items:center;justify-content:space-between;gap:8mm;padding:0 2mm 2mm;border-bottom:2px solid #1a237e}.brand{height:11mm;width:34mm;object-fit:contain;object-position:left center}.heading{flex:1;min-width:0}.heading h1{font-size:17pt;line-height:1.1;margin:0;color:#1a237e}.heading p{font-size:8pt;margin:2px 0 0;color:#64748b}.organization{font-size:10pt;font-weight:700;text-align:right;color:#1a237e}.summary{display:grid;grid-template-columns:1.45fr repeat(6,1fr);gap:2mm;margin:3mm 0}.metric{min-width:0;border:1px solid #dbe3ef;border-radius:3mm;padding:2mm;text-align:center;background:#f8fafc}.metric:first-child{background:#eef2ff;border-color:#c7d2fe;text-align:left}.metric-label{font-size:7.5pt;color:#64748b;white-space:nowrap}.metric-value{font-size:10pt;font-weight:700;margin-top:1mm;color:#172554}.energy-line{height:2mm;margin-top:1mm;background:#cbd5e1;border-radius:9px;overflow:hidden}.energy-line i{height:100%;display:block;background:#f97316}.meals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2.5mm;height:calc(198mm - 14mm - 18mm - 5mm)}.meal{min-height:0;border:1px solid #dbe3ef;border-radius:2.5mm;overflow:hidden;display:flex;flex-direction:column}.meal h2{margin:0;padding:2mm 2.5mm;background:#f1f5f9;color:#1a237e;font-size:10pt;line-height:1.1}.meal ul{list-style:none;margin:0;padding:2mm;display:grid;align-content:start;gap:1mm}.meal li{border:1px solid #dbe3ef;border-left:1mm solid #1a237e;border-radius:1.5mm;background:#f8fafc;padding:1.6mm 2mm;font-size:8.5pt;line-height:1.15;overflow-wrap:anywhere}.empty{padding:3mm;color:#94a3b8;font-size:8pt;font-style:italic}.map-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}.map-meal{border:1px solid #dbe3ef;border-radius:2mm;overflow:hidden;break-inside:avoid}.map-meal h2{margin:0;padding:2mm;background:#f1f5f9;color:#1a237e;font-size:10pt}.map-meal table{width:100%;border-collapse:collapse;font-size:8pt}.map-meal td,.map-meal th{padding:1.2mm 2mm;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}.map-meal th{color:#64748b;font-size:7pt;text-transform:uppercase}.map-meal td:last-child,.map-meal th:last-child{text-align:right;white-space:nowrap}.map-note{margin:2mm 0 0;color:#64748b;font-size:7.5pt}
             ${estilos}
             @media screen{body{background:#e2e8f0;padding:12px}.page{max-width:1120px;margin:auto;background:white;padding:12px;box-shadow:0 3px 20px #0002}.meals{height:calc(min(198mm,calc(100vh - 120px)) - 37mm)}}@media print{body{background:white}.page{padding:0}}
-        </style></head><body><main class="page"><header class="top"><img class="brand" src="${logo}" alt="TratamentoWeb"><div class="heading"><h1>${this.escapeHtml(subtitulo)}</h1><p>${this.escapeHtml(this.formatarPeriodoUtilizacao(this.planoImpressaoAtual || {}))}</p></div><div class="organization">${this.escapeHtml(this.selectedPaciente?.nome || '')}</div></header>${conteudo}</main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));<\/script></body></html>`);
+        </style></head><body><main class="page"><header class="top"><img class="brand" src="${logo}" alt="TratamentoWeb"><div class="heading"><h1>${this.escapeHtml(subtitulo)}</h1>${this.planoImpressaoAtual ? `<p>${this.escapeHtml(this.formatarPeriodoUtilizacao(this.planoImpressaoAtual))}</p>` : ''}</div><div class="organization">${this.escapeHtml(this.selectedPaciente?.nome || '')}</div></header>${conteudo}</main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));<\/script></body></html>`);
         janela.document.close();
     }
 

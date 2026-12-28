@@ -186,10 +186,11 @@ export class FuncoesCompartilhadas {
                 profissionalLogin = currentUser.login;
             }
 
-            const profissionalRef = doc(db, "logins", profissionalLogin);
-            const profissionalDoc = await getDoc(profissionalRef);
+            const loginsSnapshot = await getDocs(collection(db, 'logins'));
+            const loginsById = new Map(loginsSnapshot.docs.map((snapshot) => [snapshot.id, snapshot]));
+            const profissionalDoc = loginsById.get(profissionalLogin);
             
-            if (!profissionalDoc.exists()) {
+            if (!profissionalDoc) {
                 if (options.throwOnError === true) throw new Error('Profissional não encontrado no projeto da organização.');
                 return [];
             }
@@ -214,7 +215,7 @@ export class FuncoesCompartilhadas {
 
                 try {
                     const pacienteRef = doc(db, "logins", pacienteLogin);
-                    const pacienteDoc = await getDoc(pacienteRef);
+                    const pacienteDoc = loginsById.get(pacienteLogin) || await getDoc(pacienteRef);
                     
                     if (pacienteDoc.exists()) {
                         const pacienteData = pacienteDoc.data();
@@ -238,7 +239,16 @@ export class FuncoesCompartilhadas {
                             endereco: pacienteData.endereco,
                             leito: pacienteData.leito || '',
                             plano: pacienteData.plano,
-                            plano_individual: pacienteData.plano_individual === true
+                            plano_individual: pacienteData.plano_individual === true,
+                            ...(options.includeDietFields === true ? {
+                                tipo_dieta: pacienteData.tipo_dieta,
+                                dieta_especial_detalhes: pacienteData.dieta_especial_detalhes,
+                                alteracao_derivacao: pacienteData.alteracao_derivacao,
+                                substituicao_derivacao: pacienteData.substituicao_derivacao,
+                                preparacao_base_derivacao: pacienteData.preparacao_base_derivacao,
+                                consistencia_prescrita: pacienteData.consistencia_prescrita,
+                                derivacoes_cardapio: pacienteData.derivacoes_cardapio
+                            } : {})
                         });
                     }
                 } catch (err) {
