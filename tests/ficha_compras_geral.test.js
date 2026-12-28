@@ -61,6 +61,33 @@ test('impede ficha com leite acima do limite diário da instituição', () => {
     }), /C1 ultrapassa/);
 });
 
+test('lista banana e flocão como alimentos comprados, usando peso bruto da ficha técnica', () => {
+    const inputs = ciclos.map((entry) => ({ ...entry }));
+    inputs[0] = { id: 'C1', custoPorPessoa: '2,00', ingredientes: [
+        { nome: 'Banana da terra frita', pesoBruto: '130,0', custo: '1,00' },
+        { nome: 'Cuscuz de milho cozido com sal', pesoBruto: '25,0', custo: '1,00' }
+    ] };
+    const result = calcularFichaComprasGeral({ mes: '2027-01', pacientes: 1, ciclos: inputs });
+    assert.equal(result.alimentos.find((food) => food.nome === 'Banana da terra').quantidadeTotal, 520);
+    assert.equal(result.alimentos.find((food) => food.nome === 'Farinha de milho flocada').quantidadeTotal, 100);
+    assert.equal(result.alimentos.some((food) => /frita|cuscuz/i.test(food.nome)), false);
+});
+
+test('exige os alimentos de um prato composto e soma as compras sem alterar o total', () => {
+    const inputs = ciclos.map((entry) => ({ ...entry }));
+    inputs[0] = { id: 'C1', custoPorPessoa: '2,00', ingredientes: [
+        { nome: 'Estrogonofe de frango', pesoBruto: '120,0', custo: '2,00' }
+    ] };
+    assert.throws(() => calcularFichaComprasGeral({ mes: '2027-01', pacientes: 1, ciclos: inputs }), /detalhe os alimentos/);
+    inputs[0].ingredientes[0].insumosCompra = 'Estrogonofe de frango | 120 | g | 2,00';
+    assert.throws(() => calcularFichaComprasGeral({ mes: '2027-01', pacientes: 1, ciclos: inputs }), /ainda é uma preparação/);
+    inputs[0].ingredientes[0].insumosCompra = 'Frango peito sem pele cru | 80 | g | 1,50\nCebola crua | 10 | g | 0,50';
+    const result = calcularFichaComprasGeral({ mes: '2027-01', pacientes: 1, ciclos: inputs });
+    assert.equal(result.alimentos.find((food) => food.nome === 'Frango peito sem pele').quantidadeTotal, 320);
+    assert.equal(result.alimentos.find((food) => food.nome === 'Cebola').custoTotal, 2);
+    assert.equal(result.alimentos.reduce((sum, food) => sum + food.custoTotal, 0), result.custoTotal);
+});
+
 test('calcula a meta promocional separada do custo de referência', () => {
     const meta = calcularMetaPromocional({ pessoas: 21, dias: 31, custoTotal: 13521.9 }, 14.97);
     assert.equal(meta.total, 9745.47);

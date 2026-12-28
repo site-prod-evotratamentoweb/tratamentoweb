@@ -16,6 +16,99 @@ export function unidadeCompraAlimento(nome, quantidadeTexto = '') {
     return { unidade: liquid ? 'ml' : 'g', bebidaPronta: beverage, volumeEstimado: liquid && !declaredVolume };
 }
 
+const NOMES_COMPRA = new Map(Object.entries({
+    'abóbora cabotian cozida': 'Abóbora cabotian crua',
+    'abobrinha italiana cozida': 'Abobrinha italiana crua',
+    'arroz branco (cozido)': 'Arroz tipo 1 cru',
+    'arroz integral cozido': 'Arroz integral cru',
+    'banana da terra cozida': 'Banana da terra crua',
+    'banana da terra frita': 'Banana da terra crua',
+    'batata doce cozida': 'Batata doce crua',
+    'batata inglesa cozida': 'Batata inglesa crua',
+    'beterraba cozida': 'Beterraba crua',
+    'carne bovina acém moído cozido': 'Carne bovina acém moído cru',
+    'carne bovina acém sem gordura cozido': 'Carne bovina acém sem gordura cru',
+    'carne bovina fígado grelhado': 'Carne bovina fígado cru',
+    'cenoura cozida': 'Cenoura crua',
+    'chuchu cozido': 'Chuchu cru',
+    'couve manteiga refogada': 'Couve manteiga crua',
+    'cuscuz de milho cozido com sal': 'Farinha de milho flocada',
+    'feijão carioca cozido': 'Feijão carioca cru',
+    'frango coxa sem pele cozida': 'Frango coxa sem pele crua',
+    'frango peito sem pele cozido': 'Frango peito sem pele cru',
+    'frango peito sem pele grelhado': 'Frango peito sem pele cru',
+    'inhame cozido': 'Inhame cru',
+    'macarrão cozido': 'Macarrão trigo cru',
+    'macaxeira cozida': 'Mandioca crua',
+    'omelete simples': '',
+    'ovo de galinha clara cozida/10minutos': '',
+    'panqueca de carne moída': '',
+    'pirão de peixe': '',
+    'purê de batatas': '',
+    'pão de queijo assado': '',
+    'soja cozida proteína texturizada': '',
+    'suflê de legumes simples': '',
+    'torrada pão francês': 'Pão trigo francês',
+    'vagem cozida': 'Vagem crua',
+    'estrogonofe de frango': '',
+    'frango com quiabo': '',
+    'bolo pronto aipim': '',
+    'bolo pronto chocolate': '',
+    'bolo pronto coco': ''
+}));
+
+export function exigeComposicaoCompra(nome) {
+    const original = String(nome || '').trim().toLocaleLowerCase('pt-BR');
+    if (NOMES_COMPRA.has(original)) return NOMES_COMPRA.get(original) === '';
+    return /\b(cozid[ao]s?|frit[ao]s?|grelhad[ao]s?|refogad[ao]s?|assad[ao]s?|estrogonofe|panqueca|omelete|suflê|pirão|purê|feijoada|risoto|lasanha|sopa)\b/i.test(original);
+}
+
+function nomeComercial(nome) {
+    const normalized = String(nome || '').trim();
+    if (/^tomate com semente cru(?: ft| und)?$/i.test(normalized) || /^tomate salada$/i.test(normalized)) return 'Tomate';
+    return normalized.replace(/\s+cru(?:a)?$/i, '');
+}
+
+export function insumosCompraIngrediente(item, cicloId) {
+    const original = String(item.nome || '').trim();
+    const custo = numeroFichaCompras(item.custo);
+    const pesoBruto = numeroFichaCompras(item.pesoBruto);
+    const personalizado = String(item.insumosCompra || '').trim();
+    if (personalizado) {
+        const linhas = personalizado.split(/\r?\n/).map((linha) => linha.trim()).filter(Boolean);
+        const insumos = linhas.map((linha) => {
+            const partes = linha.split('|').map((parte) => parte.trim());
+            if (partes.length !== 4 || !partes[0] || !['g', 'ml'].includes(partes[2].toLowerCase())) {
+                throw new Error(`${cicloId}: revise os insumos de compra de ${original}. Use Nome | quantidade | g ou ml | custo.`);
+            }
+            if (exigeComposicaoCompra(partes[0])) {
+                throw new Error(`${cicloId}: ${partes[0]} ainda é uma preparação; informe o alimento comprado.`);
+            }
+            const quantidade = numeroFichaCompras(partes[1]);
+            const custoInsumo = numeroFichaCompras(partes[3]);
+            if (!Number.isFinite(quantidade) || quantidade <= 0 || !Number.isFinite(custoInsumo) || custoInsumo < 0) {
+                throw new Error(`${cicloId}: quantidade ou custo de compra inválido para ${partes[0]}.`);
+            }
+            return { nome: nomeComercial(partes[0]), quantidade, unidade: partes[2].toLowerCase(), custoCentavos: Math.round(custoInsumo * 100) };
+        });
+        if (insumos.reduce((total, insumo) => total + insumo.custoCentavos, 0) !== Math.round(custo * 100)) {
+            throw new Error(`${cicloId}: a soma dos custos dos insumos de ${original} deve ser R$ ${custo.toFixed(2).replace('.', ',')}.`);
+        }
+        return insumos;
+    }
+    const nomeCompra = NOMES_COMPRA.get(original.toLocaleLowerCase('pt-BR'));
+    if (exigeComposicaoCompra(original)) {
+        throw new Error(`${cicloId}: detalhe os alimentos de compra de ${original} na Ficha Técnica antes de imprimir.`);
+    }
+    if (/\b(cozid[ao]s?|frit[ao]s?|grelhad[ao]s?|refogad[ao]s?|assad[ao]s?)\b/i.test(nomeCompra || original)
+        && !nomeCompra) {
+        throw new Error(`${cicloId}: informe o alimento comercial de ${original} na Ficha Técnica.`);
+    }
+    const nome = nomeCompra || original;
+    const unidade = unidadeCompraAlimento(nome, item.quantidadeTexto).unidade;
+    return [{ nome: nomeComercial(nome), quantidade: pesoBruto, unidade, custoCentavos: Math.round(custo * 100) }];
+}
+
 export function sugerirReceitaBebida(preparacao) {
     const cafe = Number(preparacao.cafeProntoMl) || 0;
     const soup = /^sopa\b/i.test(String(preparacao.nome));
@@ -140,14 +233,15 @@ export function calcularFichaComprasGeral({ mes, pacientes, pessoasAdicionais = 
                 if (Number.isFinite(po) && po > 0) {
                     const water = numeroFichaCompras(receita.aguaAdicionadaMl);
                     if (!Number.isFinite(water) || water <= 0) throw new Error(`Informe a água (ml) para preparar o café em ${id}.`);
-                    addFood(nome, pesoBruto, 'ml', 0, dias, pessoas, true, unit.volumeEstimado);
                     addFood('Café, pó, torrado', po, 'g', custoItemCentavos, dias, pessoas);
                 } else {
-                    addFood(nome, pesoBruto, 'ml', custoItemCentavos, dias, pessoas, true, unit.volumeEstimado);
-                    avisos.add(`${id}: informar café em pó (g) e água (ml) por porção para converter a infusão em insumo de compra.`);
+                    throw new Error(`${id}: informe o café em pó e a água da infusão antes de gerar a compra.`);
                 }
             } else {
-                addFood(nome, pesoBruto, unit.unidade, custoItemCentavos, dias, pessoas, unit.bebidaPronta, unit.volumeEstimado);
+                for (const insumo of insumosCompraIngrediente(item, id)) {
+                    addFood(insumo.nome, insumo.quantidade, insumo.unidade, insumo.custoCentavos,
+                        dias, pessoas, false, unit.volumeEstimado && insumo.nome === nome);
+                }
             }
         }
         for (const [key, receita] of Object.entries(receitasBebidas)) {
