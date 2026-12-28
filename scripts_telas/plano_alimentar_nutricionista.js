@@ -134,6 +134,8 @@ export class PlanoAlimentarNutricionista {
         this.periodoPlanoEditandoId = null;
         this.alimentosBase = [];
         this.alimentosCarregados = false;
+        this.alimentosFichaCache = null;
+        this.alimentosFichaPromise = null;
         this.configAlimentosCarregada = false;
         this.categoriasAlimentos = [];
         this.unidadesAlimentos = [];
@@ -928,6 +930,7 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         if (!plano || !this.isOrganizationPatientSelected()) return;
         this.planoImpressaoAtual = plano;
         const patients = Array.isArray(plano.includedPatients) ? plano.includedPatients : [];
+        const bedsByLogin = new Map(this.pacientesList.map((patient) => [patient.login, String(patient.leito || '').trim()]));
         const hasDerivation = (patient) => Boolean(patient.preparacao_base_derivacao || patient.alteracao_derivacao
             || patient.substituicao_derivacao || patient.consistencia_prescrita || patient.derivacoes_cardapio);
         const specialCount = patients.filter((patient) => patient.tipo_dieta === 'especial').length;
@@ -942,10 +945,14 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
             ].filter(Boolean).join('<br>') || '—';
             const period = patient.periodo_inicio || patient.periodo_fim
                 ? `<br>Vigência: ${value(patient.periodo_inicio || 'início não informado')} a ${value(patient.periodo_fim || 'fim não informado')}` : '';
-            return `<tr><td><strong>${value(patient.nome || 'Nome não informado')}</strong><br><small>${value(patient.login || 'Login não informado')} · Leito: ${value(patient.leito || patient.numero_leito || 'Não informado')}${period}</small></td><td>${diet}</td><td>${value(patient.alteracao_derivacao)}</td><td>${value(patient.substituicao_derivacao)}</td><td>${value(patient.preparacao_base_derivacao)}</td><td>${value(patient.consistencia_prescrita)}</td><td>${details}</td></tr>`;
+            const registeredBed = bedsByLogin.get(String(patient.login || '').trim()) || '';
+            const bed = registeredBed ? `Leito: ${value(registeredBed)}` : patient.tipo_dieta === 'especial'
+                ? '<span class="manual-bed">Leito: <span class="bed-line" aria-label="Espaço para preencher o leito à mão"></span></span>'
+                : 'Leito: —';
+            return `<tr><td><strong>${value(patient.nome || 'Nome não informado')}</strong><br><small>${value(patient.login || 'Login não informado')}<br>${bed}${period}</small></td><td>${diet}</td><td>${value(patient.alteracao_derivacao)}</td><td>${value(patient.substituicao_derivacao)}</td><td>${value(patient.preparacao_base_derivacao)}</td><td>${value(patient.consistencia_prescrita)}</td><td>${details}</td></tr>`;
         }).join('');
         const content = `<p class="map-note"><strong>MAPA DE DIETAS E DERIVAÇÕES · ACESSO RESTRITO.</strong> ${patients.length} pacientes vinculados a ${this.escapeHtml(plano.titulo_exibicao || 'este cardápio')}; ${specialCount} com dieta especial e ${derivationCount} com derivação registrada. Conferir com a prescrição e o prontuário vigentes antes do preparo ou da oferta. Campos vazios não autorizam inferir restrições ou consistência.</p><table class="map-table"><colgroup><col style="width:14%"><col style="width:8%"><col style="width:16%"><col style="width:15%"><col style="width:14%"><col style="width:11%"><col style="width:22%"></colgroup><thead><tr><th>Paciente / login / leito</th><th>Dieta</th><th>Não ofertar do cardápio base</th><th>Substituição</th><th>Preparação-base</th><th>Consistência</th><th>Detalhes da dieta e derivações</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nenhum paciente vinculado a este cardápio. Conferir os registros vigentes antes do uso.</td></tr>'}</tbody></table><p class="map-note">Dado de saúde sensível: acesso somente à equipe que necessita destas informações. Material complementar de consultoria; não substitui a prescrição individual, o prontuário, o Manual de Boas Práticas ou os POPs, nem designa a consultora como RT/ARAAN. Referências: RDC Anvisa nº 502/2021, arts. 13 e 44–46; Resolução CFN nº 600/2018, Anexo II; LGPD, arts. 5º, II, 6º e 11.</p>`;
-        const styles = '.map-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt}.map-table th,.map-table td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.map-table th{background:#eef2ff;color:#1a237e}.map-table small{font-size:7.5pt;color:#475569}.map-note{font-size:9pt;line-height:1.4;color:#475569;margin:8px 0}@media print{.map-table thead{display:table-header-group}.map-table tr{break-inside:avoid}}';
+        const styles = '.map-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt}.map-table th,.map-table td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.map-table th{background:#eef2ff;color:#1a237e}.map-table small{font-size:7.5pt;color:#475569}.manual-bed{white-space:nowrap}.bed-line{display:inline-block;width:23mm;height:4mm;border-bottom:1px solid #334155;vertical-align:baseline}.map-note{font-size:9pt;line-height:1.4;color:#475569;margin:8px 0}@media print{.map-table thead{display:table-header-group}.map-table tr{break-inside:avoid}}';
         this.abrirDocumentoImpressaoCardapio(`Mapa de Dietas e Derivações · ${plano.titulo_exibicao || 'Cardápio'}`, content, styles);
     }
 
@@ -961,12 +968,12 @@ const menus=${menusJson};const byCycle=new Map(menus.map(menu=>[menu.cycle,menu]
         let dados;
         let alimentosBase;
         try {
-            const [snapshot, alimentosSnapshot] = await Promise.all([
+            const [snapshot, base] = await Promise.all([
                 getDoc(doc(db, 'planos_alimentares', this.userInfo.login)),
-                getDocs(collection(db, 'base_alimentos_nutricionais'))
+                this.obterAlimentosBaseFicha()
             ]);
             dados = snapshot.exists() ? snapshot.data() : {};
-            alimentosBase = alimentosSnapshot.docs.filter((item) => item.id !== '_configuracoes_alimentos').map((item) => item.data());
+            alimentosBase = base;
         } catch (error) {
             console.error('Falha ao carregar a ficha técnica.', error);
             janela.document.body.textContent = 'Não foi possível carregar a ficha técnica. Confira a conexão e tente novamente.';
@@ -2127,6 +2134,11 @@ loadSavedMonth();
 
     async carregarBaseAlimentos() {
         if (this.alimentosCarregados) return;
+        if (this.alimentosFichaCache?.length) {
+            this.alimentosBase = this.alimentosFichaCache;
+            this.alimentosCarregados = true;
+            return;
+        }
 
         const ref = collection(db, 'base_alimentos_nutricionais');
         const snapshot = await getDocs(ref);
@@ -2157,6 +2169,23 @@ loadSavedMonth();
         }
 
         this.alimentosCarregados = true;
+        this.alimentosFichaCache = this.alimentosBase;
+    }
+
+    async obterAlimentosBaseFicha() {
+        if (this.alimentosCarregados) return this.alimentosBase;
+        if (this.alimentosFichaCache) return this.alimentosFichaCache;
+        if (!this.alimentosFichaPromise) {
+            this.alimentosFichaPromise = getDocs(collection(db, 'base_alimentos_nutricionais'))
+                .then((snapshot) => {
+                    this.alimentosFichaCache = snapshot.docs
+                        .filter((item) => item.id !== '_configuracoes_alimentos')
+                        .map((item) => ({ id: item.id, ...item.data() }));
+                    return this.alimentosFichaCache;
+                })
+                .finally(() => { this.alimentosFichaPromise = null; });
+        }
+        return this.alimentosFichaPromise;
     }
 
     obterCategoriasDerivadas() {
@@ -3406,6 +3435,7 @@ loadSavedMonth();
                     : alimento;
             });
             this.alimentosCarregados = true;
+            this.alimentosFichaCache = this.alimentosBase;
         }
 
         this.categoriasAlimentos = categorias;
@@ -3464,6 +3494,7 @@ loadSavedMonth();
 
         await deleteDoc(doc(db, 'base_alimentos_nutricionais', foodId));
         this.alimentosCarregados = false;
+        this.alimentosFichaCache = null;
         await this.carregarBaseAlimentos();
         this.sincronizarModaisAlimentos();
     }
@@ -3544,6 +3575,7 @@ loadSavedMonth();
         })));
 
         this.alimentosCarregados = false;
+        this.alimentosFichaCache = null;
         await this.carregarBaseAlimentos();
         this.categoriasAlimentos = this.obterCategoriasDerivadas();
         this.unidadesAlimentos = this.obterUnidadesDerivadas();
@@ -4732,6 +4764,7 @@ loadSavedMonth();
         }
 
         this.alimentosCarregados = false;
+        this.alimentosFichaCache = null;
         await this.carregarBaseAlimentos();
         this.limparFormularioAlimento();
         this.fecharModalNovoAlimento();
