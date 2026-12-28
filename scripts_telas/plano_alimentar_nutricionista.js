@@ -393,17 +393,15 @@ export class PlanoAlimentarNutricionista {
                         <span class="fab-text">Lista de Alimentos</span>
                     </button>` : ''}
                     ${this.selectedPaciente && !this.isGeneralPlanForPatient() && !this.isInactivePatientSelected() ? `
-                    ${!this.isOrganizationPatientSelected() ? `
-                    <button id="btnImportarPlano" class="fab-button" title="Importar Plano Alimentar XLSX">
-                        <span class="fab-icon">⇧</span>
-                        <span class="fab-text">Importar Plano</span>
-                    </button>
-                    <input id="inputImportarPlano" type="file" accept=".xlsx,.xls" style="display: none;">
-                    ` : ''}
                     <button id="btnNovoPlano" class="fab-button" title="Novo Plano Alimentar">
                         <span class="fab-icon">+</span>
                         <span class="fab-text">Novo Plano Alimentar</span>
                     </button>
+                    <button id="btnImportarExportarPlano" class="fab-button" title="Importar ou exportar plano">
+                        <span class="fab-icon">⇅</span>
+                        <span class="fab-text">Importar/Exportar Plano</span>
+                    </button>
+                    <input id="inputImportarPlano" type="file" accept=".xlsx" style="display:none;">
                     ` : ''}
                 </div>
     
@@ -584,6 +582,9 @@ export class PlanoAlimentarNutricionista {
                                 <strong>Modelo</strong>
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #dbe3ef;border-radius:8px;cursor:pointer;"><input type="radio" name="tipoExportarPlano" value="simplificado" checked><span>Plano Simplificado · paisagem</span></label>
                                 <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #dbe3ef;border-radius:8px;cursor:pointer;"><input type="radio" name="tipoExportarPlano" value="tecnico"><span>Plano Técnico · nutrientes</span></label>
+                                <strong style="margin-top:4px;">Incluir no arquivo</strong>
+                                <label style="display:flex;align-items:center;gap:8px;"><input id="exportarPlanoQuantidades" type="checkbox" checked> Quantidades</label>
+                                <label style="display:flex;align-items:center;gap:8px;"><input id="exportarPlanoUnidades" type="checkbox" checked> Unidades</label>
                                 <strong style="margin-top:4px;">Formato</strong>
                                 <label style="display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #dbe3ef; border-radius: 8px; cursor: pointer;">
                                     <input type="radio" name="formatoExportarPlano" value="pdf" checked>
@@ -600,6 +601,33 @@ export class PlanoAlimentarNutricionista {
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div id="modalExcluirPlano" class="modal-overlay" style="display:none;z-index:5000;padding:16px;">
+                    <section role="dialog" aria-modal="true" aria-labelledby="modalExcluirPlanoTitulo" style="width:min(92vw,490px);margin:auto;background:white;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.3);padding:20px;">
+                        <h3 id="modalExcluirPlanoTitulo" style="margin:0 0 12px;color:#991b1b;">Excluir Plano</h3>
+                        <p id="modalExcluirPlanoMensagem" style="color:#334155;line-height:1.5;"></p>
+                        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+                            <button id="btnExcluirPlanoNao" type="button" style="padding:10px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;color:#334155;cursor:pointer;">Não</button>
+                            <button id="btnExcluirPlanoSim" type="button" style="padding:10px 16px;border:0;border-radius:8px;background:#b91c1c;color:white;cursor:pointer;">Sim</button>
+                        </div>
+                    </section>
+                </div>
+
+                <div id="modalImportarExportarPlano" class="modal-overlay" style="display:none;z-index:3200;padding:16px;">
+                    <section role="dialog" aria-modal="true" aria-labelledby="tituloImportarExportarPlano" style="width:min(92vw,460px);margin:auto;background:white;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.3);padding:20px;">
+                        <h3 id="tituloImportarExportarPlano" style="margin:0 0 16px;color:#1a237e;">Importar/Exportar Plano</h3>
+                        <div id="escolhaImportarExportarPlano" style="display:flex;gap:10px;">
+                            <button id="btnEscolherImportarPlano" type="button" style="padding:10px 16px;border:0;border-radius:8px;background:#0f766e;color:white;cursor:pointer;">Importar</button>
+                            <button id="btnEscolherExportarPlano" type="button" style="padding:10px 16px;border:0;border-radius:8px;background:#1a237e;color:white;cursor:pointer;">Exportar</button>
+                        </div>
+                        <div id="escolhaPlanoParaExportar" style="display:none;margin-top:14px;">
+                            <label for="planoSelecionadoParaExportar" style="display:block;margin-bottom:6px;color:#334155;">Plano para exportar</label>
+                            <select id="planoSelecionadoParaExportar" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></select>
+                            <button id="btnBaixarPlanoSelecionado" type="button" style="margin-top:12px;padding:10px 16px;border:0;border-radius:8px;background:#1a237e;color:white;cursor:pointer;">Exportar XLSX para Downloads</button>
+                        </div>
+                        <button id="btnFecharImportarExportarPlano" type="button" style="margin-top:18px;padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;color:#334155;cursor:pointer;">Fechar</button>
+                    </section>
                 </div>
     
                 <style>
@@ -864,12 +892,8 @@ export class PlanoAlimentarNutricionista {
                                 </span>
                             ` : ''}
                             ${organizationMode ? `
-                                <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#2563eb;color:white;border:0;border-radius:8px;cursor:pointer;">Editar</button>
-                                <button type="button" onclick="window.planoAlimentarInstance.excluirPlano('${plano.id}')" style="height:34px;padding:0 11px;background:#b91c1c;color:white;border:0;border-radius:8px;cursor:pointer;">Remover</button>
-                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'simplificado')" title="Exibir o cardápio simplificado da instituição" style="height:34px;padding:0 11px;background:#0f766e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Exibir Plano Simplificado</button>
-                                <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}', 'tecnico')" title="Exibir o plano técnico agregado da instituição" style="height:34px;padding:0 11px;background:#1a237e;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Plano Técnico</button>
-
-                                <button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaPlano('${plano.id}')" title="Preencher ficha t?cnica com ingredientes crus, rendimento e preparo" style="height:34px;padding:0 11px;background:#475569;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Ficha T?cnica</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.editarPlanoNoModal('${plano.id}')" style="height:34px;padding:0 11px;background:#2563eb;color:white;border:0;border-radius:8px;cursor:pointer;">Acessar Plano</button>
+                                <button type="button" onclick="window.planoAlimentarInstance.abrirFichaTecnicaPlano('${plano.id}')" title="Preencher ficha técnica com ingredientes crus, rendimento e preparo" style="height:34px;padding:0 11px;background:#475569;color:white;border:0;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Ficha Técnica</button>
                             ` : `
                                 <button type="button" onclick="window.planoAlimentarInstance.abrirModalVisualizarPlano('${plano.id}')" title="Plano Técnico" aria-label="Plano Técnico" style="height: 34px; padding: 0 11px; background: #1a237e; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700;">Plano T\u00e9cnico</button>
                             `}
@@ -3802,7 +3826,14 @@ loadSavedMonth();
         }
 
         document.getElementById('btnListaAlimentos')?.addEventListener('click', () => this.abrirModalListaAlimentos());
-        document.getElementById('btnImportarPlano')?.addEventListener('click', () => document.getElementById('inputImportarPlano')?.click());
+        document.getElementById('btnImportarExportarPlano')?.addEventListener('click', () => this.abrirModalImportarExportarPlano());
+        document.getElementById('btnEscolherImportarPlano')?.addEventListener('click', () => {
+            this.fecharModalImportarExportarPlano();
+            document.getElementById('inputImportarPlano')?.click();
+        });
+        document.getElementById('btnEscolherExportarPlano')?.addEventListener('click', () => this.mostrarPlanosParaExportar());
+        document.getElementById('btnBaixarPlanoSelecionado')?.addEventListener('click', () => this.exportarPlanoSelecionadoParaDownloads());
+        document.getElementById('btnFecharImportarExportarPlano')?.addEventListener('click', () => this.fecharModalImportarExportarPlano());
         document.getElementById('inputImportarPlano')?.addEventListener('change', (event) => this.importarPlanoXlsx(event));
 
         const btnSalvarPlano = document.getElementById('btnSalvarPlano');
@@ -5450,7 +5481,14 @@ loadSavedMonth();
             titulo.textContent = String(plano.titulo_exibicao || '').trim() || 'Plano alimentar';
             titulo.dataset.planoId = planoId;
         }
-        if (actionsWrapper) actionsWrapper.innerHTML = '';
+        if (actionsWrapper) actionsWrapper.innerHTML = this.isOrganizationPatientSelected() ? `
+            <details id="menuAcoesPlanoEditor" style="position:relative;">
+                <summary aria-label="Mais ações do plano" title="Mais ações do plano" style="list-style:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:rgba(255,255,255,.18);color:white;cursor:pointer;font-size:24px;">⋮</summary>
+                <div style="position:absolute;right:0;top:40px;z-index:10000;width:190px;background:white;border:1px solid #dbe3ef;border-radius:8px;box-shadow:0 12px 28px rgba(15,23,42,.2);overflow:hidden;">
+                    <button type="button" onclick="document.getElementById('menuAcoesPlanoEditor').open=false;window.planoAlimentarInstance.exportarPlano('${planoId}')" style="display:block;width:100%;padding:10px 12px;border:0;background:white;color:#334155;text-align:left;cursor:pointer;">Exportar</button>
+                    <button type="button" onclick="document.getElementById('menuAcoesPlanoEditor').open=false;window.planoAlimentarInstance.excluirPlano('${planoId}')" style="display:block;width:100%;padding:10px 12px;border:0;background:white;color:#b91c1c;text-align:left;cursor:pointer;">Excluir Plano</button>
+                </div>
+            </details>` : '';
         if (concluirButton) {
             concluirButton.textContent = 'Salvar';
             concluirButton.style.display = 'inline-flex';
@@ -5465,24 +5503,178 @@ loadSavedMonth();
         setTimeout(() => document.getElementById('foodSearch')?.focus(), 50);
     }
 
-    async excluirPlano(planoId) {
-        if (!this.selectedPaciente || this.isInactivePatientSelected()) return;
+    perguntarExclusaoPlano(mensagem, foco = 'nao') {
+        return new Promise((resolve) => {
+            const modal = document.getElementById('modalExcluirPlano');
+            const texto = document.getElementById('modalExcluirPlanoMensagem');
+            const sim = document.getElementById('btnExcluirPlanoSim');
+            const nao = document.getElementById('btnExcluirPlanoNao');
+            if (!modal || !texto || !sim || !nao) return resolve(false);
+            texto.textContent = mensagem;
+            modal.style.display = 'flex';
+            const concluir = (resposta) => {
+                sim.removeEventListener('click', confirmar);
+                nao.removeEventListener('click', cancelar);
+                modal.style.display = 'none';
+                resolve(resposta);
+            };
+            const confirmar = () => concluir(true);
+            const cancelar = () => concluir(false);
+            sim.addEventListener('click', confirmar);
+            nao.addEventListener('click', cancelar);
+            (foco === 'sim' ? sim : nao).focus();
+        });
+    }
 
-        const dataFormatada = this.formatarDataExibicao(planoId);
-        const confirmado = confirm(`Excluir definitivamente este plano alimentar?\n\nPlano: ${dataFormatada}\n\nEsta ação não pode ser revertida.`);
-        if (!confirmado) return;
-
+    async salvarBackupPlanoNaPastaDownloads(plano, exigirVerificacao = true) {
+        const podeSelecionarPasta = typeof window.showDirectoryPicker === 'function';
+        if (!podeSelecionarPasta && exigirVerificacao) {
+            throw new Error('Este navegador não permite confirmar um arquivo salvo na pasta Downloads. Use um navegador compatível ou cancele a exclusão.');
+        }
+        const pasta = podeSelecionarPasta
+            ? await window.showDirectoryPicker({ id: 'backup-planos', startIn: 'downloads', mode: 'readwrite' })
+            : null;
+        if (pasta && pasta.name.toLowerCase() !== 'downloads') {
+            throw new Error('Selecione a pasta Downloads para continuar.');
+        }
+        const XLSX = await this.carregarXlsxLib();
+        const workbook = XLSX.utils.book_new();
+        const nome = String(plano.titulo_exibicao || 'Plano alimentar');
+        const metadados = [
+            ['Plano', nome],
+            ['ID', plano.id],
+            ['Profissional', this.userInfo.login],
+            ['Escopo', this.isOrganizationPatientSelected() ? 'organizacao' : 'paciente'],
+            ['Paciente/Instituição', this.selectedPaciente?.login || ''],
+            ['Backup em', new Date().toISOString()]
+        ];
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(metadados), 'Metadados');
+        const refeicoes = [['Refeição', 'Ordem', 'Opção', 'Selecionada', 'Alimento', 'Quantidade', 'Unidade']];
+        for (const refeicao of this.getRefeicoesPlano()) {
+            const itens = plano.itens_plano?.[refeicao.id] || [];
+            if (!itens.length) {
+                for (const linha of String(plano[refeicao.id] || '').split('\n').filter(Boolean)) {
+                    refeicoes.push([refeicao.titulo, '', '', '', linha.trim(), '', '']);
+                }
+                continue;
+            }
+            itens.forEach((item, indice) => {
+                const opcoes = item.opcoes?.length ? item.opcoes : [item];
+                opcoes.forEach((opcao, indiceOpcao) => refeicoes.push([
+                    refeicao.titulo, indice + 1, indiceOpcao + 1,
+                    indiceOpcao === Number(item.opcaoVisivelIndex || 0) ? 'Sim' : 'Não',
+                    opcao.detalhes?.nome || opcao.texto || '',
+                    opcao.detalhes?.quantidadeTexto || '', opcao.detalhes?.unidade || ''
+                ]));
+            });
+        }
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(refeicoes), 'Refeicoes');
+        const dados = JSON.stringify(plano);
+        const caracteres = Array.from(dados);
+        const partes = [];
+        for (let indice = 0; indice < caracteres.length; indice += 30000) {
+            partes.push(caracteres.slice(indice, indice + 30000).join(''));
+        }
+        XLSX.utils.book_append_sheet(workbook,
+            XLSX.utils.aoa_to_sheet([['Parte', 'Dados JSON'], ...partes.map((parte, indice) => [indice + 1, parte])]),
+            'Dados para restauracao');
+        const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+        const nomeSeguro = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'plano';
+        const nomeArquivo = `backup_${nomeSeguro}_${Date.now()}.xlsx`;
+        if (!pasta) {
+            XLSX.writeFile(workbook, nomeArquivo);
+            return false;
+        }
+        const arquivo = await pasta.getFileHandle(nomeArquivo, { create: true });
+        const escrita = await arquivo.createWritable();
         try {
+            await escrita.write(bytes);
+            await escrita.close();
+        } catch (error) {
+            await escrita.abort().catch(() => {});
+            throw error;
+        }
+        const salvo = await arquivo.getFile();
+        if (!salvo.size || salvo.size !== bytes.byteLength) {
+            throw new Error('O arquivo de backup não pôde ser confirmado após a gravação.');
+        }
+        const conferido = XLSX.read(await salvo.arrayBuffer(), { type: 'array' });
+        const linhas = XLSX.utils.sheet_to_json(conferido.Sheets['Dados para restauracao'], { header: 1, raw: true });
+        if (linhas.slice(1).map((linha) => linha[1] || '').join('') !== dados) {
+            throw new Error('O conteúdo do arquivo de backup não corresponde ao plano.');
+        }
+        return true;
+    }
+
+    async excluirPlano(planoId) {
+        if (!this.selectedPaciente || this.isInactivePatientSelected() || this.exclusaoPlanoEmAndamento) return;
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano) return;
+        this.exclusaoPlanoEmAndamento = true;
+        try {
+            const nome = String(plano.titulo_exibicao || 'Plano alimentar');
+            if (!await this.perguntarExclusaoPlano(`Deseja realmente excluir o plano selecionado '${nome}'?`, 'nao')) return;
+            const backup = await this.perguntarExclusaoPlano(
+                'Seus dados serão excluídos definitivamente do sistema. Deseja realizar o backup na pasta Downloads no formato .xlsx antes da exclusão?', 'sim');
+            if (backup) await this.salvarBackupPlanoNaPastaDownloads(plano);
             if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(planoId, null);
             else await deleteDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, planoId));
-            this.planosList = this.planosList.filter((plano) => plano.id !== planoId);
+            this.planosList = this.planosList.filter((item) => item.id !== planoId);
             if (this.planoExpandido === planoId) {
                 this.planoExpandido = null;
                 this.fecharModalVisualizarPlano();
             }
             this.renderizarPlanosContainer();
+            alert(backup ? 'Processo finalizado. Backup realizado com sucesso na pasta Downloads.' : 'Processo finalizado sem backup.');
         } catch (error) {
-            alert('Nao foi possivel excluir o plano alimentar.');
+            alert(`Não foi possível excluir o plano por erro: ${error?.message || 'motivo não informado'}`);
+        } finally {
+            this.exclusaoPlanoEmAndamento = false;
+        }
+    }
+
+    abrirModalImportarExportarPlano() {
+        const modal = document.getElementById('modalImportarExportarPlano');
+        if (!modal) return;
+        document.getElementById('escolhaPlanoParaExportar').style.display = 'none';
+        modal.style.display = 'flex';
+        document.getElementById('btnEscolherImportarPlano')?.focus();
+    }
+
+    fecharModalImportarExportarPlano() {
+        const modal = document.getElementById('modalImportarExportarPlano');
+        if (modal) modal.style.display = 'none';
+    }
+
+    mostrarPlanosParaExportar() {
+        const select = document.getElementById('planoSelecionadoParaExportar');
+        const button = document.getElementById('btnBaixarPlanoSelecionado');
+        if (!select || !button) return;
+        select.replaceChildren();
+        const planos = this.planosList.filter((plano) => plano.atual !== false);
+        for (const plano of planos) {
+            const option = document.createElement('option');
+            option.value = plano.id;
+            option.textContent = plano.titulo_exibicao || this.formatarDataExibicao(plano.id);
+            select.append(option);
+        }
+        button.disabled = !planos.length;
+        document.getElementById('escolhaPlanoParaExportar').style.display = 'block';
+        select.focus();
+    }
+
+    async exportarPlanoSelecionadoParaDownloads() {
+        const planoId = document.getElementById('planoSelecionadoParaExportar')?.value;
+        const plano = this.planosList.find((item) => item.id === planoId);
+        if (!plano) return alert('Selecione um plano atual para exportar.');
+        try {
+            const verificado = await this.salvarBackupPlanoNaPastaDownloads(plano, false);
+            this.fecharModalImportarExportarPlano();
+            alert(verificado ? 'Plano exportado com sucesso para a pasta Downloads.'
+                : 'Download do plano iniciado. Confira a pasta de downloads configurada no navegador.');
+        } catch (error) {
+            alert(`Não foi possível exportar o plano: ${error?.message || 'motivo não informado'}`);
         }
     }
 
@@ -5614,6 +5806,8 @@ loadSavedMonth();
             if (pdfOption) pdfOption.checked = true;
             const simplifiedOption = modal.querySelector('input[name="tipoExportarPlano"][value="simplificado"]');
             if (simplifiedOption) simplifiedOption.checked = true;
+            modal.querySelector('#exportarPlanoQuantidades').checked = true;
+            modal.querySelector('#exportarPlanoUnidades').checked = true;
             modal.style.display = 'flex';
         }
     }
@@ -5630,18 +5824,22 @@ loadSavedMonth();
 
         const formato = document.querySelector('input[name="formatoExportarPlano"]:checked')?.value || 'pdf';
         const tipoPlano = document.querySelector('input[name="tipoExportarPlano"]:checked')?.value || 'simplificado';
+        const opcoes = {
+            quantidades: document.getElementById('exportarPlanoQuantidades')?.checked === true,
+            unidades: document.getElementById('exportarPlanoUnidades')?.checked === true
+        };
         this.fecharModalExportarPlano();
 
         if (formato === 'xlsx') {
-            await this.exportarPlanoXlsx(planoId, tipoPlano);
+            await this.exportarPlanoXlsx(planoId, tipoPlano, opcoes);
             return;
         }
 
-        if (tipoPlano === 'simplificado') this.imprimirCardapioSimplificado(planoId);
-        else await this.exportarPlanoPdf(planoId);
+        if (tipoPlano === 'simplificado') this.imprimirCardapioSimplificado(planoId, opcoes);
+        else await this.exportarPlanoPdf(planoId, opcoes);
     }
 
-    async exportarPlanoXlsx(planoId, tipoPlano = 'tecnico') {
+    async exportarPlanoXlsx(planoId, tipoPlano = 'tecnico', opcoes = { quantidades: true, unidades: true }) {
         const plano = this.planosList.find(p => p.id === planoId);
         if (!plano) return;
 
@@ -5660,7 +5858,7 @@ loadSavedMonth();
             ];
             XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(metadados), 'Metadados');
             if (tipoPlano === 'simplificado') {
-                const meals = this.montarRefeicoesPdfPlano(plano);
+                const meals = this.montarRefeicoesPdfPlano(plano, opcoes);
                 const firstRow = [plano.titulo_exibicao || 'Plano alimentar'];
                 const secondRow = [`Período: ${this.formatarPeriodoUtilizacao(plano)}`];
                 const grid = [firstRow, secondRow, [], [meals[0]?.titulo || '', '', meals[1]?.titulo || '', '', meals[2]?.titulo || '']];
@@ -5686,7 +5884,7 @@ loadSavedMonth();
                         const selectedIndex = Math.max(0, Math.min(options.length - 1, Number(item.opcaoVisivelIndex || 0)));
                         options.forEach((option, optionIndex) => {
                             const details = option.detalhes || {};
-                            detailRows.push({ Refeição: refeicao.titulo, Ordem: itemIndex + 1, Opção: optionIndex + 1, Selecionada: optionIndex === selectedIndex ? 'Sim' : 'Não', Alimento: details.nome || option.texto || '', Quantidade: details.quantidadeTexto || '', 'Peso (g)': details.gramas || 0, 'Energia (kcal)': details.kcal || 0, 'Proteínas (g)': details.proteinas || 0, 'Carboidratos (g)': details.carboidratos || 0, 'Gorduras (g)': details.gorduras || 0, 'Gorduras saturadas (g)': details.gordurasSaturadas || 0, 'Gorduras trans (g)': details.gordurasTrans || 0, 'Fibras (g)': details.fibras || 0, 'Sódio (mg)': details.sodio || 0 });
+                            detailRows.push({ Refeição: refeicao.titulo, Ordem: itemIndex + 1, Opção: optionIndex + 1, Selecionada: optionIndex === selectedIndex ? 'Sim' : 'Não', Alimento: details.nome || this.formatarLinhaAlimentoExportacao(option, { quantidades: false, unidades: false }), ...(opcoes.quantidades || opcoes.unidades ? { Quantidade: this.formatarQuantidadeExportacao(option, opcoes) } : {}), ...(opcoes.quantidades ? { [opcoes.unidades ? 'Peso (g)' : 'Peso']: details.gramas || 0 } : {}), 'Energia (kcal)': details.kcal || 0, 'Proteínas (g)': details.proteinas || 0, 'Carboidratos (g)': details.carboidratos || 0, 'Gorduras (g)': details.gorduras || 0, 'Gorduras saturadas (g)': details.gordurasSaturadas || 0, 'Gorduras trans (g)': details.gordurasTrans || 0, 'Fibras (g)': details.fibras || 0, 'Sódio (mg)': details.sodio || 0 });
                         });
                     });
                 }
@@ -5700,14 +5898,32 @@ loadSavedMonth();
         }
     }
 
-    montarRefeicoesPdfPlano(plano) {
+    formatarQuantidadeExportacao(opcao, opcoes = { quantidades: true, unidades: true }) {
+        const detalhes = opcao?.detalhes || {};
+        const texto = String(detalhes.quantidadeTexto || opcao?.texto?.match(/\s+-\s+(\d[\s\S]*)$/)?.[1] || '').trim();
+        const quantidade = texto.match(/^\d+(?:[.,]\d+)?/)?.[0] || '';
+        const unidade = String(detalhes.unidade || texto.replace(/^\d+(?:[.,]\d+)?\s*/, '').replace(/\s*\([^)]*\)\s*$/, '')).trim();
+        if (opcoes.quantidades && opcoes.unidades) return texto || [quantidade, unidade].filter(Boolean).join(' ');
+        if (opcoes.quantidades) return quantidade;
+        if (opcoes.unidades) return unidade;
+        return '';
+    }
+
+    formatarLinhaAlimentoExportacao(opcao, opcoes = { quantidades: true, unidades: true }) {
+        const texto = String(opcao?.texto || '').trim();
+        const nome = String(opcao?.detalhes?.nome || texto.replace(/\s+-\s+\d[\s\S]*$/, '')).trim();
+        const quantidade = this.formatarQuantidadeExportacao(opcao, opcoes);
+        return quantidade ? `${nome} - ${quantidade}` : nome;
+    }
+
+    montarRefeicoesPdfPlano(plano, opcoes = { quantidades: true, unidades: true }) {
         return this.getRefeicoesPlano().map((refeicao) => {
             const itens = Array.isArray(plano.itens_plano?.[refeicao.id])
                 ? plano.itens_plano[refeicao.id].map((item) => this.normalizarItemPlano(item))
                 : [];
             const linhas = itens.length
-                ? itens.map((item) => this.obterOpcaoVisivelItemPlanoSalvo(item)?.texto || item.texto).filter(Boolean)
-                : String(plano[refeicao.id] || '').split('\n').map((linha) => linha.trim()).filter(Boolean);
+                ? itens.map((item) => this.formatarLinhaAlimentoExportacao(this.obterOpcaoVisivelItemPlanoSalvo(item) || item, opcoes)).filter(Boolean)
+                : String(plano[refeicao.id] || '').split('\n').map((linha) => this.formatarLinhaAlimentoExportacao({ texto: linha.trim() }, opcoes)).filter(Boolean);
 
             return { ...refeicao, linhas };
         });
@@ -5751,13 +5967,13 @@ loadSavedMonth();
         `;
     }
 
-    renderDetalhesOpcaoPdf(opcao) {
+    renderDetalhesOpcaoPdf(opcao, opcoes = { quantidades: true, unidades: true }) {
         const detalhes = opcao?.detalhes || {};
         return `
-            <div class="option-text">${this.escapeHtml(opcao?.texto || '')}</div>
+            <div class="option-text">${this.escapeHtml(this.formatarLinhaAlimentoExportacao(opcao, opcoes))}</div>
             <div class="macro-line">
-                <span>${this.escapeHtml(detalhes.quantidadeTexto || 'Quantidade nao informada')}</span>
-                <span>${this.formatarGramaturaDecimal(detalhes.gramas)} g</span>
+                ${(opcoes.quantidades || opcoes.unidades) ? `<span>${this.escapeHtml(this.formatarQuantidadeExportacao(opcao, opcoes))}</span>` : ''}
+                ${opcoes.quantidades ? `<span>${this.formatarGramaturaDecimal(detalhes.gramas)}${opcoes.unidades ? ' g' : ''}</span>` : ''}
                 <span>${this.formatarNumero(detalhes.kcal || 0, 0)} kcal</span>
                 <span>${this.formatarNumero(detalhes.carboidratos || 0)} g carb.</span>
                 <span>${this.formatarNumero(detalhes.proteinas || 0)} g prot.</span>
@@ -5918,7 +6134,7 @@ loadSavedMonth();
         janela.document.close();
     }
 
-    imprimirCardapioSimplificado(planoId) {
+    imprimirCardapioSimplificado(planoId, opcoes = { quantidades: true, unidades: true }) {
         const plano = this.planosList.find((item) => item.id === planoId);
         if (!plano) return;
         this.planoImpressaoAtual = plano;
@@ -5927,11 +6143,11 @@ loadSavedMonth();
         const percentual = meta > 0 ? Math.min(100, (resumo.kcal / meta) * 100) : 0;
         const metricas = [['Proteínas', resumo.proteinas], ['Carboidratos', resumo.carboidratos], ['Lipídios', resumo.gorduras], ['Fibras', resumo.fibras], ['Gord. saturada', resumo.gordurasSaturadas], ['Gord. trans', resumo.gordurasTrans]];
         const resumoHtml = `<section class="summary"><div class="metric"><div class="metric-label">Meta calórica</div><div class="metric-value">${this.formatarNumero(resumo.kcal, 0)} / ${meta ? this.formatarNumero(meta, 0) : '--'} kcal</div><div class="energy-line"><i style="width:${percentual}%"></i></div></div>${metricas.map(([label, value]) => `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${this.formatarNumero(value)} g</div></div>`).join('')}</section>`;
-        const meals = this.montarRefeicoesPdfPlano(plano).map((meal) => `<article class="meal"><h2>${this.escapeHtml(meal.titulo)}</h2>${meal.linhas.length ? `<ul>${meal.linhas.map((line) => `<li>${this.escapeHtml(line)}</li>`).join('')}</ul>` : '<div class="empty">Sem alimentos cadastrados.</div>'}</article>`).join('');
+        const meals = this.montarRefeicoesPdfPlano(plano, opcoes).map((meal) => `<article class="meal"><h2>${this.escapeHtml(meal.titulo)}</h2>${meal.linhas.length ? `<ul>${meal.linhas.map((line) => `<li>${this.escapeHtml(line)}</li>`).join('')}</ul>` : '<div class="empty">Sem alimentos cadastrados.</div>'}</article>`).join('');
         this.abrirDocumentoImpressaoCardapio(plano.titulo_exibicao || 'Cardápio', `${resumoHtml}<section class="meals">${meals}</section>`);
     }
 
-    async exportarPlanoPdf(planoId) {
+    async exportarPlanoPdf(planoId, opcoes = { quantidades: true, unidades: true }) {
         const plano = this.planosList.find(p => p.id === planoId);
         if (!plano) return;
 
@@ -5946,7 +6162,7 @@ loadSavedMonth();
         const fotoProfissional = this.userInfo.foto_perfil_url || this.userInfo.fotoPerfilUrl || this.userInfo.foto || plano.profissional_foto_url || '';
         const profissionalNome = plano.profissional_nome || this.userInfo.nome || 'Profissional';
         const pacienteNome = this.selectedPaciente?.nome || plano.paciente_nome || 'Paciente';
-        const refeicoes = this.montarRefeicoesPdfPlano(plano);
+        const refeicoes = this.montarRefeicoesPdfPlano(plano, opcoes);
         const refeicoesDetalhadas = this.montarRefeicoesDetalhadasPdfPlano(plano);
         const resumoTotal = this.calcularTotaisPlanoSalvo(plano, this.getRefeicoesPlano());
         const graficosEvolucao = organizationMode ? '' : await this.montarGraficosEvolucaoPdf();
@@ -6071,7 +6287,7 @@ loadSavedMonth();
                                         ${grupo.opcoes.map((opcao, index) => `
                                             <div class="option-detail ${index === grupo.opcaoVisivelIndex ? 'selected' : ''}">
                                                 <div style="font-size: 11px; color: #1a237e; font-weight: 700; margin-bottom: 4px;">${index === grupo.opcaoVisivelIndex ? 'Selecionado' : 'Substituição'} ${index + 1}/${grupo.opcoes.length}</div>
-                                                ${this.renderDetalhesOpcaoPdf(opcao)}
+                                                 ${this.renderDetalhesOpcaoPdf(opcao, opcoes)}
                                             </div>
                                         `).join('')}
                                     </div>
@@ -6187,10 +6403,39 @@ loadSavedMonth();
         if (!file || !this.selectedPaciente) return;
 
         try {
-            await this.carregarBaseAlimentos();
             const XLSX = await this.carregarXlsxLib();
             const buffer = await file.arrayBuffer();
             const workbook = XLSX.read(buffer, { type: 'array' });
+            if (workbook.Sheets['Dados para restauracao']) {
+                const linhasBackup = XLSX.utils.sheet_to_json(workbook.Sheets['Dados para restauracao'], { header: 1, raw: true });
+                const dados = linhasBackup.slice(1).map((linha) => String(linha[1] ?? '')).join('');
+                const restaurado = JSON.parse(dados);
+                if (!restaurado || typeof restaurado !== 'object' ||
+                    (!restaurado.itens_plano && !this.getRefeicoesPlano().some((refeicao) => restaurado[refeicao.id]))) {
+                    throw new Error('O backup não contém um plano completo válido.');
+                }
+                const metadados = XLSX.utils.sheet_to_json(workbook.Sheets.Metadados, { header: 1, raw: true });
+                const escopo = metadados.find((linha) => linha[0] === 'Escopo')?.[1];
+                if (escopo && escopo !== (this.isOrganizationPatientSelected() ? 'organizacao' : 'paciente')) {
+                    throw new Error('Este backup pertence a outro tipo de plano. Selecione a instituição ou o paciente correto.');
+                }
+                const destino = metadados.find((linha) => linha[0] === 'Paciente/Instituição')?.[1];
+                if (destino && destino !== this.selectedPaciente.login) {
+                    throw new Error('Este backup pertence a outro paciente ou instituição.');
+                }
+                const { id: _id, cicloId: _cicloId, ...payload } = restaurado;
+                const agora = new Date();
+                const documentoId = this.gerarIdDocumento(agora);
+                payload.origem_importacao = file.name;
+                payload.data_importacao = agora.toISOString();
+                if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(documentoId, payload);
+                else await setDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, documentoId), payload);
+                alert('Plano restaurado com todos os dados do backup.');
+                await this.loadPlanos();
+                this.render();
+                return;
+            }
+            await this.carregarBaseAlimentos();
             const sheet = workbook.Sheets.Plano || workbook.Sheets[workbook.SheetNames[0]];
             const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
             const linhas = rows.map((row) => this.normalizarLinhaPlanoImportado(row)).filter(Boolean);
@@ -6221,12 +6466,13 @@ loadSavedMonth();
             };
 
             const documentoId = this.gerarIdDocumento(agora);
-            await setDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, documentoId), mealPlanData);
+            if (this.isOrganizationPatientSelected()) await this.salvarPlanoGeral(documentoId, mealPlanData);
+            else await setDoc(doc(db, 'planos_alimentares', this.userInfo.login, this.selectedPaciente.login, documentoId), mealPlanData);
             alert('Plano alimentar importado com sucesso.');
             await this.loadPlanos();
             await this.render();
         } catch (error) {
-            alert('Nao foi possivel importar o plano alimentar.');
+            alert(`Não foi possível importar o plano alimentar: ${error?.message || 'motivo não informado'}`);
         } finally {
             input.value = '';
         }
